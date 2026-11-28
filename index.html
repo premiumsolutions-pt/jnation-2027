@@ -303,7 +303,7 @@ async function liveInit(){
   AV={};(av.data||[]).forEach(r=>{(AV[r.hotel_id]=AV[r.hotel_id]||{})[r.night]=r});
   S.bookings=[];ready=true;
 }
-function mapBooking(r){return {ref:r.ref,created:r.created_at,hotel:r.hotel_id,nights:r.nights,occ:r.occ,rooms:r.rooms,extra:r.extra,guest:{...r.guest,email:r.email},method:r.method,total:+r.total,listTotal:+r.list_total,received:+r.received,status:r.status,proof:r.proof_path,proofPath:r.proof_path}}
+function mapBooking(r){return {ref:r.ref,created:r.created_at,hotel:r.hotel_id,nights:r.nights,occ:r.occ,rooms:r.rooms,extra:r.extra,guest:{...r.guest,email:r.email},method:r.method,total:+r.total,listTotal:+r.list_total,received:+r.received,status:r.status,proof:r.proof_path,proofPath:r.proof_path,log:r.log||[]}}
 async function adminLoad(){
   const [b,o,h]=await Promise.all([sb.from("bookings").select("*").order("created_at",{ascending:false}),sb.from("org_slots").select("*").order("block").order("idx"),sb.from("hotels").select("*").order("sort")]);
   if(b.error){toast("Sem acesso de administrador para este email.");return false}
@@ -599,31 +599,90 @@ function aBookings(){
    </tbody></table></div>
    <p class="small muted">"Hotel confirmou" passa um pedido a "Aguarda pagamento" e (no site real) envia ao cliente o email com os dados de pagamento. A fatura é emitida por vocês no vosso programa de faturação.</p>`}
 function aImport(){return `<div class="grid2" style="align-items:start"><div class="card stack">
-  <h3>Importar extrato bancário (CSV)</h3>
-  <p class="small muted">Exporte os movimentos do homebanking em CSV e carregue aqui. O sistema procura a referência <span class="mono">JN27-XXXX</span> no descritivo e compara o valor. Só aqui uma reserva passa a <b>Pago</b>.</p>
-  <label for="csvfile">Ficheiro CSV<input id="csvfile" type="file" accept=".csv,text/csv,text/plain"></label>
-  <label for="csvtext">ou cole o conteúdo<textarea id="csvtext" class="mono" placeholder="Data;Descritivo;Valor"></textarea></label>
+  <h3>Importar extrato bancário</h3>
+  <p class="small muted">Carregue o extrato de movimentos da Caixadirecta: <b>Excel</b> (recomendado), <b>PDF</b> ou CSV. São lidos só os movimentos a crédito. Como o extrato da Caixa mostra apenas "TRF nome" e o valor, o sistema sugere a reserva quando o <b>valor</b> e o <b>nome</b> coincidem (ou quando aparece a referência <span class="mono">JN27-XXXX</span>). Confirme com o visto antes de aplicar. Só aqui uma reserva passa a <b>Pago</b>. O ficheiro não é guardado.</p>
+  <label for="csvfile">Ficheiro (Excel, PDF ou CSV)<input id="csvfile" type="file" accept=".xlsx,.xls,.pdf,.csv,.txt,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+  <label for="csvtext">ou cole o texto dos movimentos<textarea id="csvtext" class="mono" placeholder="02-12-2026 02-12-2026 TRF NOME DO CLIENTE 260,00 5.260,00"></textarea></label>
   <div class="row"><button class="btn" id="csv-run">Analisar</button><button class="btn ghost" id="csv-sample">Usar exemplo</button></div></div>
   <div class="card stack" id="csv-out"><p class="muted small">O resultado aparece aqui antes de aplicar.</p></div></div>`}
-function parseAmount(s){s=String(s).trim().replace(/[€\s]/g,"");if(!s)return NaN;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");return parseFloat(s)}
-let csvResult=[];
-function analyseCsv(text){
-  const lines=text.split(/\r?\n/).filter(l=>l.trim());const delim=(lines[0]||"").split(";").length>=(lines[0]||"").split(",").length?";":",";
+function parseAmount(s){s=String(s).trim().replace(/[€\s]|EUR/g,"");if(!s)return NaN;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");else s=s.replace(/,/g,"");return /^-?\d+(\.\d+)?$/.test(s)?parseFloat(s):NaN}
+const DATE_RE=/^\s*"?(\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}|\d{4}-\d{2}-\d{2})/;
+function normTxt(t){return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9 ]+/g," ").replace(/\s+/g," ").trim()}
+/* Returns [{date,desc,amt}] for every movement (debits negative). Handles: rows of cells (Excel/CSV with header) and free text (PDF/pasted, wrapped lines). */
+function parseStatementRows(rows){
+  const hi=rows.findIndex(r=>r.some(c=>/descri|descritivo|movimento/i.test(String(c)))&&r.some(c=>/montante|valor|cr[eé]dito|importe|amount/i.test(String(c))));
+  if(hi<0)return null;
+  const H=rows[hi].map(c=>String(c).toLowerCase());
+  const f=re=>H.findIndex(h=>re.test(h));
+  const iD=f(/data.?mov|^data$|date/)>=0?f(/data.?mov|^data$|date/):f(/data/),iDesc=f(/descri|movimento/),iCr=f(/cr[eé]dito|credit/),iDb=f(/d[eé]bito|debit/),iAmt=f(/montante|^valor|importe|amount/);
   const out=[];
-  lines.forEach(l=>{const m=l.toUpperCase().match(/JN27[-\s]?([A-Z0-9]{4})/);if(!m)return;const ref="JN27-"+m[1];
-    const cells=l.split(delim);const nums=cells.map(parseAmount).filter(n=>!isNaN(n)&&n>0);const amt=nums.length?nums[nums.length-1]:0;
-    const b=S.bookings.find(x=>x.ref===ref);let res;
-    if(!b)res={k:"bad",txt:"Referência não encontrada"};
-    else{const tot=b.received+amt;if(b.status==="paid")res={k:"grey",txt:"Já estava paga"};else if(tot+0.009>=b.total)res={k:"ok",txt:"Valor completo → Pago"};else res={k:"warn",txt:"Valor inferior: falta "+eur(b.total-tot)}}
-    out.push({ref,amt,b,res,line:l})});
-  csvResult=out;
-  document.getElementById("csv-out").innerHTML=out.length?`<h3>${out.length} movimento(s) com referência</h3><div class="tbl"><table><thead><tr><th>Ref.</th><th class="r">Valor</th><th class="r">Esperado</th><th>Resultado</th></tr></thead><tbody>
-   ${out.map(o=>`<tr><td class="mono">${o.ref}</td><td class="r num">${eur(o.amt)}</td><td class="r num">${o.b?eur(o.b.total):"—"}</td><td><span class="pill ${o.res.k}">${o.res.txt}</span></td></tr>`).join("")}</tbody></table></div>
-   <button class="btn" id="csv-apply">Aplicar</button><p class="small muted">Movimentos sem referência são ignorados; procure-os à mão no painel.</p>`:`<p class="muted">Não foi encontrada nenhuma referência JN27-XXXX.</p>`}
-function sampleCsv(){const open=S.bookings.filter(b=>b.status==="pending"||b.status==="proof");
-  const rows=["Data Mov.;Data Valor;Descritivo;Débito;Crédito;Saldo"];
-  open.forEach((b,i)=>rows.push(`0${2+i}-12-2026;0${2+i}-12-2026;TRF ${b.guest.lname.toUpperCase()} ${b.ref};;${(i===0?b.total-15:b.total).toFixed(2).replace(".",",")};`));
-  rows.push("05-12-2026;05-12-2026;PAG SERV EDP;54,20;;");return rows.join("\n")}
+  for(const r of rows.slice(hi+1)){if(!r||!r.length)continue;let amt;
+    if(iCr>=0){const c=parseAmount(r[iCr]),d=parseAmount(r[iDb]);amt=!isNaN(c)&&c?Math.abs(c):(!isNaN(d)&&d?-Math.abs(d):NaN)}else amt=typeof r[iAmt]==="number"?r[iAmt]:parseAmount(r[iAmt]);
+    if(isNaN(amt))continue;out.push({date:String(r[iD]??"").trim(),desc:String(r[iDesc]??"").replace(/\s+/g," ").trim(),amt})}
+  return out}
+function parseStatementText(text){
+  const lines=text.split(/\r?\n/);
+  // delimited with a header row → cell mode
+  const delim=[";","\t",","].find(d=>lines.some(l=>/descri/i.test(l)&&l.split(d).length>=3));
+  if(delim){const r=parseStatementRows(lines.map(l=>l.split(delim).map(c=>c.replace(/^"|"$/g,""))));if(r&&r.length)return r}
+  // free text: a movement starts with a date; wrapped lines are appended
+  const recs=[];let stop=false;lines.forEach(l=>{l=l.trim();if(!l)return;if(DATE_RE.test(l)){recs.push(l);stop=false;return}
+    if(/^(data mov|caixa geral de dep|caso necessite|caixadirecta|consultar saldos)/i.test(l)){stop=true;return}if(!stop&&recs.length)recs[recs.length-1]+=" "+l});
+  return recs.map(r=>{const dates=[];let rest=r;let m;while((m=rest.match(DATE_RE))&&dates.length<2){dates.push(m[1]);rest=rest.slice(m[0].length).replace(/^[\s;,]+/,"")}
+    const nums=[...rest.matchAll(/(^|\s)(-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+,\d{2})(?=\s|$)/g)];if(!nums.length)return null;
+    const amtTok=nums.length>=2?nums[nums.length-2]:nums[nums.length-1];
+    const desc=(rest.slice(0,amtTok.index)+" "+rest.slice(amtTok.index+amtTok[0].length).replace(/(^|\s)-?[\d.]+,\d{2}(?=\s|$)/g,"")).replace(/\s+/g," ").trim();
+    return {date:dates[0],desc,amt:parseAmount(amtTok[2])}}).filter(Boolean)}
+function loadScript(src){return new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement("script");e.src=src;e.onload=ok;e.onerror=()=>ko(new Error("Não foi possível carregar "+src));document.head.appendChild(e)})}
+async function readStatementFile(file){
+  const name=file.name.toLowerCase();
+  if(name.endsWith(".pdf")){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];
+    for(let p=1;p<=pdf.numPages;p++){const tc=await (await pdf.getPage(p)).getTextContent();const rows=[];
+      tc.items.forEach(it=>{if(!it.str.trim())return;const y=it.transform[5],x=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<2.5);if(!r)rows.push(r={y,items:[]});r.items.push({x,s:it.str})});
+      rows.sort((a,b)=>b.y-a.y).forEach(r=>out.push(r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(" ")))}
+    const text=out.join("\n");return {text,rows:parseStatementText(text)}}
+  if(/\.xlsx?$/.test(name)){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});let rows=[];
+    wb.SheetNames.forEach(n=>{rows=rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""}))});
+    const text=rows.map(r=>r.join(";")).join("\n");return {text,rows:parseStatementRows(rows)||parseStatementText(text)}}
+  const text=await file.text();return {text,rows:parseStatementText(text)}}
+let csvResult=[];
+function openForMatch(){return S.bookings.filter(b=>b.method==="transfer"&&["pending","proof","request"].includes(b.status))}
+function nameHit(b,desc){const d=" "+normTxt(desc)+" ";const toks=normTxt(b.guest.fname+" "+b.guest.lname).split(" ").filter(t=>t.length>=3);return toks.filter(t=>d.includes(" "+t+" ")||d.includes(" "+t)).length}
+function analyseCsv(text,rows){
+  rows=rows||parseStatementText(text);
+  const credits=rows.filter(r=>r.amt>0);const open=openForMatch();const used=new Set();
+  csvResult=credits.map((r,i)=>{const m=normTxt(r.desc).match(/JN27 ?([A-Z0-9]{4})/);let b=null,why="",k="grey",on=false;
+    if(m){b=S.bookings.find(x=>x.ref==="JN27-"+m[1]);why=b?"Referência no descritivo":"Referência não encontrada";k=b?"ok":"bad";on=!!b}
+    if(!b){const due=x=>Math.round((x.total-x.received)*100)/100;
+      const sc=open.filter(x=>!used.has(x.ref)).map(x=>({x,n:nameHit(x,r.desc),a:Math.abs(due(x)-r.amt)<0.01})).filter(o=>o.n||o.a).sort((p,q)=>(q.a+q.n*2)-(p.a+p.n*2));
+      const best=sc[0];
+      if(best&&best.a&&best.n){b=best.x;why="Valor e nome coincidem";k="ok";on=true}
+      else if(best&&best.n){b=best.x;why="Nome coincide, valor diferente";k="warn"}
+      else if(best&&best.a&&sc.filter(o=>o.a).length===1){b=best.x;why="Só o valor coincide: confirme";k="warn"}
+      else{why=sc.length?"Vários candidatos: escolha":"Sem correspondência";}}
+    if(b&&on)used.add(b.ref);return {i,date:r.date,desc:r.desc,amt:r.amt,ref:b?b.ref:"",why,k,on,line:`${r.date} ${r.desc} ${r.amt}`}});
+  const opts=sel=>`<option value="">—</option>`+open.map(x=>`<option value="${x.ref}" ${x.ref===sel?"selected":""}>${x.ref} · ${esc(x.guest.fname+" "+x.guest.lname)} · falta ${eur(x.total-x.received)}</option>`).join("");
+  const el=document.getElementById("csv-out");
+  if(!rows.length){el.innerHTML=`<p class="muted">Não consegui ler movimentos deste ficheiro. Experimente o Excel da Caixadirecta ou cole o texto.</p>`;return}
+  el.innerHTML=`<h3>${credits.length} crédito(s) em ${rows.length} movimentos</h3>
+   <p class="small muted">Os débitos são ignorados. Marque o visto só nos movimentos que são pagamentos de reservas.</p>
+   <div class="tbl"><table><thead><tr><th></th><th>Data</th><th>Descrição</th><th class="r">Valor</th><th>Reserva</th><th>Sugestão</th></tr></thead><tbody>
+   ${csvResult.map(o=>`<tr><td><input type="checkbox" style="width:auto" data-csvon="${o.i}" ${o.on?"checked":""}></td><td class="num small">${esc(o.date)}</td><td class="small">${esc(o.desc)}</td><td class="r num">${eur(o.amt)}</td>
+     <td><select data-csvref="${o.i}">${opts(o.ref)}</select></td><td><span class="pill ${o.k}">${o.why}</span></td></tr>`).join("")}</tbody></table></div>
+   <button class="btn" id="csv-apply">Aplicar movimentos marcados</button>
+   <p class="small muted">Se o valor recebido for inferior ao total (ex.: despesas bancárias descontadas), a reserva fica pendente e o painel mostra quanto falta.</p>`}
+function applyCsv(){const touched=[];let paid=0;
+  csvResult.forEach(o=>{if(!o.on||!o.ref)return;const b=S.bookings.find(x=>x.ref===o.ref);if(!b||b.status==="paid"||b.status==="cancelled")return;
+    b.received=Math.round((b.received+o.amt)*100)/100;b.log=(b.log||[]).concat([{at:new Date().toISOString(),event:"bank",amount:o.amt,desc:o.desc,date:o.date}]);
+    if(b.received+0.009>=b.total){b.status="paid";paid++}touched.push({b,o})});
+  csvResult=[];return {touched,paid}}
+function sampleCsv(){const open=openForMatch();
+  const rows=["Data mov.;Data-valor;Descrição;Montante;Saldo contabilístico após movimento"];
+  open.slice(0,3).forEach((b,i)=>rows.push(`0${2+i}-12-2026;0${2+i}-12-2026;TRF ${(b.guest.fname+" "+b.guest.lname).toUpperCase().slice(0,20)};${(i===1?b.total-15:b.total).toFixed(2).replace(".",",")};10.000,00`));
+  rows.push("05-12-2026;05-12-2026;TFI OUTRA EMPRESA LDA;75,00;10.075,00","05-12-2026;05-12-2026;PAG SERVICOS;-54,20;10.020,80");return rows.join("\n")}
 function aStock(){const ns=allNights();return S.hotels.map(h=>`<div class="card stack"><div class="row between"><h3>${esc(h.name)}</h3>${h.release?`<span class="small muted">Release: ${fmtD(h.release,{day:"numeric",month:"short",year:"numeric"})}</span>`:""}</div>
   <div class="tbl"><table class="num"><thead><tr><th>Noite</th>${ns.map(d=>`<th class="r">${fmtD(d,{day:"numeric"})}</th>`).join("")}</tr></thead><tbody>
    <tr><td>Allotment</td>${ns.map(d=>`<td class="r">${h.stock[d]||"–"}</td>`).join("")}</tr>
@@ -749,7 +808,7 @@ document.addEventListener("click",e=>{
    case "stripe-ok":{const b=makeBooking(S,cart,cart.guest,"card");b.ref=newRef();b.status="paid";b.received=b.total;S.bookings.push(b);save();lastRef=b.ref;cart.nights=[];location.hash="confirm";break}
    case "csv-run":analyseCsv(document.getElementById("csvtext").value);break;
    case "csv-sample":document.getElementById("csvtext").value=sampleCsv();analyseCsv(sampleCsv());break;
-   case "csv-apply":{let n=0;const ups=[];csvResult.forEach(o=>{if(!o.b||o.b.status==="paid"||o.b.status==="cancelled")return;o.b.received=Math.round((o.b.received+o.amt)*100)/100;if(o.b.received+0.009>=o.b.total){o.b.status="paid";n++}ups.push(dbUpdBooking(o.b));ups.push(sb.from("bank_imports").insert({line:o.line,ref:o.ref,amount:o.amt,applied:true}))});csvResult=[];Promise.all(ups).then(rs=>{const e=rs.find(r=>r.error);if(e)toast("Erro: "+e.error.message)});adminTab="bookings";render();toast(n+" reserva(s) passaram a Pago.");break}
+   case "csv-apply":{const r=applyCsv();Promise.all(r.touched.flatMap(t=>[dbUpdBooking(t.b,{log:t.b.log}),sb.from("bank_imports").insert({line:t.o.line,ref:t.b.ref,amount:t.o.amt,applied:true})])).then(rs=>{const e=rs.find(x=>x.error);if(e)toast("Erro: "+e.error.message)});adminTab="bookings";render();toast(r.touched.length+" movimento(s) aplicados, "+r.paid+" reserva(s) passaram a Pago.");break}
    case "h-add":S.hotels.push({id:"h"+Date.now(),name:"Novo hotel",stars:4,public:false,address:"",lat:40.205,lng:-8.42,desc:{en:"",pt:""},rates:{single:100,double:110},allowDouble:true,provisional:true,extraBed:[],stock:{},release:null,walk:{km:0,min:0},car:{km:0,min:0},route:null});dbSaveHotel(S.hotels[S.hotels.length-1]);render();toast("Hotel adicionado (oculto até marcar 'Visível').");break;
 
   }
@@ -764,7 +823,9 @@ document.addEventListener("change",e=>{
     const path=b.ref+"/"+Date.now()+"-"+f.name.replace(/[^A-Za-z0-9._-]/g,"_");toast(lang==="pt"?"A enviar…":"Uploading…");
     sb.storage.from("proofs").upload(path,f,{contentType:f.type}).then(r=>{if(r.error){toast(r.error.message);return null}return sb.rpc("set_proof",{p_ref:b.ref,p_email:b.guest.email,p_path:path})})
       .then(r=>{if(!r||r.error){if(r)toast(r.error.message);return}b.proof=f.name;b.status=r.data.status;render()})}
-  if(id==="csvfile"&&e.target.files[0]){const r=new FileReader();r.onload=()=>{document.getElementById("csvtext").value=r.result;analyseCsv(r.result)};r.readAsText(e.target.files[0],"utf-8")}
+  if(id==="csvfile"&&e.target.files[0]){const out=document.getElementById("csv-out");out.innerHTML=`<p class="muted">A ler o ficheiro…</p>`;readStatementFile(e.target.files[0]).then(r=>{document.getElementById("csvtext").value=r.text;analyseCsv(r.text,r.rows)}).catch(err=>{out.innerHTML=`<p class="muted">Erro a ler o ficheiro: ${esc(err.message)}</p>`})}
+  if(e.target.dataset.csvon!==undefined){const o=csvResult[+e.target.dataset.csvon];if(o)o.on=e.target.checked}
+  if(e.target.dataset.csvref!==undefined){const o=csvResult[+e.target.dataset.csvref];if(o){o.ref=e.target.value;o.on=!!o.ref;const cb=document.querySelector(`[data-csvon="${o.i}"]`);if(cb)cb.checked=o.on}}
   if(e.target.dataset.org){const b=S.org.find(x=>x.id===e.target.dataset.org);b.slots[+e.target.dataset.i][e.target.dataset.f]=e.target.value;
     sb.from("org_slots").update({[e.target.dataset.f]:e.target.value}).eq("block",b.id).eq("idx",+e.target.dataset.i).then(r=>{if(r.error)toast("Erro: "+r.error.message)});
     const filled=b.slots.filter(s=>s.name.trim()).length;const pill=e.target.closest(".card").querySelector(".pill");pill.textContent=filled+"/"+b.count+" atribuídos";pill.className="pill "+(filled===b.count?"ok":"warn")}
