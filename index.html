@@ -312,7 +312,7 @@ async function adminLoad(){
   const blocks={};(o.data||[]).forEach(r=>{const k=r.block;(blocks[k]=blocks[k]||{id:k,label:r.label,nights:r.nights,count:0,slots:[]});blocks[k].slots[r.idx]={name:r.name,notes:r.notes};blocks[k].count++});
   S.org=Object.values(blocks);return true}
 async function dbBooking(method,asRequest){
-  const r=await sb.rpc("create_booking",{p:{hotel:cart.hotel,nights:cart.nights,occ:cart.occ,rooms:cart.rooms,extra:cart.extra,method,guest:{...cart.guest}}});
+  const r=await sb.rpc("create_booking",{p:{hotel:cart.hotel,nights:cart.nights,occ:cart.occ,rooms:cart.rooms,extra:cart.extra,method,guest:{...cart.guest,lang}}});
   if(r.error){toast(lang==="pt"?"Não foi possível concluir a reserva. Tente novamente.":"We could not complete the booking. Please try again.");console.error(r.error);return null}
   const d=r.data;const b={ref:d.ref,created:new Date().toISOString(),hotel:d.hotel,nights:d.nights,occ:d.occ,rooms:d.rooms,guest:{...d.guest},method:d.method,total:+d.total,listTotal:+d.listTotal,received:0,status:d.status,proof:d.proof?"✓":null};
   S.bookings=S.bookings.filter(x=>x.ref!==b.ref);S.bookings.push(b);lastRef=b.ref;
