@@ -647,7 +647,7 @@ async function readStatementFile(file){
     const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});let rows=[];
     wb.SheetNames.forEach(n=>{rows=rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""}))});
     const text=rows.map(r=>r.join(";")).join("\n");return {text,rows:parseStatementRows(rows)||parseStatementText(text)}}
-  const text=await file.text();return {text,rows:parseStatementText(text)}}
+  const buf=await file.arrayBuffer();let text=new TextDecoder("utf-8").decode(buf);if(text.includes("\uFFFD"))text=new TextDecoder("windows-1252").decode(buf);return {text,rows:parseStatementText(text)}}
 let csvResult=[];
 function openForMatch(){return S.bookings.filter(b=>b.method==="transfer"&&["pending","proof","request"].includes(b.status))}
 function nameHit(b,desc){const d=" "+normTxt(desc)+" ";const toks=normTxt(b.guest.fname+" "+b.guest.lname).split(" ").filter(t=>t.length>=3);return toks.filter(t=>d.includes(" "+t+" ")||d.includes(" "+t)).length}
