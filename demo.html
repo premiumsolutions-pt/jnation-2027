@@ -1,6 +1,7 @@
 <title>Jnation 2027 Stays</title>
 <meta name="robots" content="noindex,nofollow">
-<style>#jgate{position:fixed;inset:0;z-index:2147483647;background:#fff;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif}#jgate form{display:flex;flex-direction:column;gap:12px;width:min(320px,90vw);text-align:center}#jgate h1{font:700 22px 'Plus Jakarta Sans',Inter,sans-serif;margin:0}#jgate p{margin:0;color:#555;font-size:14px}#jgate input{padding:12px 14px;border:1px solid #ccc;border-radius:10px;font-size:16px}#jgate button{padding:12px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600;font-size:15px;cursor:pointer}#jgate .err{color:#c62828;min-height:1em}html.jg-ok #jgate{display:none}</style>
+<style>#jgate{position:fixed;inset:0;z-index:2147483647;background:#fff;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif}#jgate form{display:flex;flex-direction:column;gap:12px;width:min(320px,90vw);text-align:center}#jgate h1{font:700 22px 'Plus Jakarta Sans',Inter,sans-serif;margin:0}#jgate p{margin:0;color:#555;font-size:14px}#jgate input{padding:12px 14px;border:1px solid #ccc;border-radius:10px;font-size:16px}#jgate button{padding:12px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600;font-size:15px;cursor:pointer}#jgate .err{color:#c62828;min-height:1em}html.jg-ok #jgate{display:none}.about{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:start}.aboutgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.about{grid-template-columns:1fr}}@media(max-width:480px){.aboutgrid{grid-template-columns:1fr}}
+</style>
 <script>(function(){var H="5ef68465886fa04d3e0bbe86b59d964dd98e5775e95717df978d8bedee6ff16c";try{if(localStorage.getItem("jn27-gate")===H)document.documentElement.classList.add("jg-ok")}catch(e){}
 document.addEventListener("DOMContentLoaded",function(){var f=document.getElementById("jgate-f");if(!f)return;f.addEventListener("submit",async function(ev){ev.preventDefault();var v=document.getElementById("jgate-p").value.trim().toLowerCase();var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));var h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");if(h===H){try{localStorage.setItem("jn27-gate",H)}catch(e){}document.documentElement.classList.add("jg-ok")}else{document.getElementById("jgate-e").textContent="Password incorreta / Wrong password"}})})})();</script>
 <div id="jgate"><form id="jgate-f"><h1>Jnation 2027 Stays</h1><p>Site em preparação · Coming soon</p><input id="jgate-p" type="password" placeholder="Password" autocomplete="current-password" autofocus><button type="submit">Entrar / Enter</button><div class="err" id="jgate-e"></div></form></div>
@@ -214,7 +215,14 @@ const COUNTRIES=[["PT","Portugal"],["ES","Spain / España"],["FR","France"],["DE
 const T={
  en:{home:"Home",hotels:"Hotels",book:"Book",faq:"FAQ",admin:"Agency",
   demo:"Preview with example data. Nothing is charged and no emails are sent. Prices marked PROVISIONAL will change.",
-  heroEy:"Official accommodation · Coimbra · 24–27 May 2027",heroT:"Stay close to Jnation 2027",
+  aboutEy:"Who we are",aboutT:"Your accommodation partner for Jnation 2027",
+  aboutP1:"Pangea, Lda is the travel agency responsible for accommodation bookings for Jnation 2027, working in partnership with the event organisation. We have reserved rooms at selected hotels in Coimbra, at rates agreed for the event, so that speakers, partners and attendees can stay close to the Convento São Francisco.",
+  aboutP2:"We look after the whole process: live availability, secure payment, confirmation with the hotel and personal support before and during your stay. One team, one point of contact, from booking to check-out.",
+  aboutF1T:"Licensed travel agency",aboutF1:"Registered with Turismo de Portugal under RNAVT no. 2887, with the mandatory liability insurance.",
+  aboutF2T:"Local team in Coimbra",aboutF2:"We know the hotels, the city and the routes to the venue first-hand.",
+  aboutF3T:"Rooms reserved for the event",aboutF3:"Allotments held for the Jnation nights, with clear payment and cancellation terms for each hotel.",
+  aboutF4T:"Support in English and Portuguese",aboutF4:"Questions about your booking? Write or call us and a person will answer.",
+  heroEy:"Accommodation partner of the organisation · Coimbra · 24–27 May 2027",heroT:"Stay close to Jnation 2027",
   heroP:"Rooms held for Jnation attendees at partner hotels, at event rates. Pick your hotel and nights, then pay by bank transfer or card.",
   bookNow:"Book a room",seeHotels:"Compare hotels",nightsLbl:"Event nights",hotelsLbl:"Partner hotels",venueLbl:"Venue",
   howT:"How booking works",how1:"Choose a hotel and your nights. Green nights are confirmed instantly.",how2:"Yellow nights are on request: we check with the hotel and reply within 2 working days, before you pay.",how3:"Pay by bank transfer (lower price) or by card. Your booking is confirmed when payment arrives.",
@@ -245,7 +253,14 @@ const T={
   eventNight:"Jnation"},
  pt:{home:"Início",hotels:"Hotéis",book:"Reservar",faq:"FAQ",admin:"Agência",
   demo:"Pré-visualização com dados de exemplo. Nada é cobrado e não são enviados emails. Preços marcados PROVISÓRIO vão mudar.",
-  heroEy:"Alojamento oficial · Coimbra · 24–27 maio 2027",heroT:"Fique perto da Jnation 2027",
+  aboutEy:"Quem somos",aboutT:"O seu parceiro de alojamento na Jnation 2027",
+  aboutP1:"A Pangea, Lda é a agência de viagens responsável pelas reservas de alojamento da Jnation 2027, em parceria com a organização do evento. Reservámos quartos em hotéis selecionados de Coimbra, com tarifas acordadas para o evento, para que oradores, parceiros e participantes fiquem perto do Convento São Francisco.",
+  aboutP2:"Tratamos de todo o processo: disponibilidade em tempo real, pagamento seguro, confirmação junto do hotel e apoio personalizado antes e durante a estadia. Uma só equipa e um só contacto, da reserva ao check-out.",
+  aboutF1T:"Agência de viagens licenciada",aboutF1:"Registada no Turismo de Portugal com o RNAVT n.º 2887 e com o seguro de responsabilidade civil obrigatório.",
+  aboutF2T:"Equipa local em Coimbra",aboutF2:"Conhecemos bem os hotéis, a cidade e os percursos até ao local do evento.",
+  aboutF3T:"Quartos reservados para o evento",aboutF3:"Contingentes garantidos para as noites da Jnation, com condições de pagamento e cancelamento claras para cada hotel.",
+  aboutF4T:"Apoio em português e inglês",aboutF4:"Dúvidas sobre a sua reserva? Escreva-nos ou ligue-nos e é uma pessoa que responde.",
+  heroEy:"Parceiro de alojamento da organização · Coimbra · 24–27 maio 2027",heroT:"Fique perto da Jnation 2027",
   heroP:"Quartos reservados para participantes da Jnation em hotéis parceiros, a preços de evento. Escolha o hotel e as noites e pague por transferência ou cartão.",
   bookNow:"Reservar quarto",seeHotels:"Comparar hotéis",nightsLbl:"Noites do evento",hotelsLbl:"Hotéis parceiros",venueLbl:"Local",
   howT:"Como funciona",how1:"Escolha o hotel e as noites. As noites a verde ficam confirmadas logo.",how2:"As noites a amarelo são a pedido: confirmamos com o hotel e respondemos em 2 dias úteis, antes de pagar.",how3:"Pague por transferência (preço mais baixo) ou cartão. A reserva fica confirmada quando o pagamento chega.",
@@ -393,6 +408,9 @@ function vHome(){
    </div>
    <div class="collage">${pics.map((p,i)=>photoFig(p[0],p[1],p[1])).join("")}</div>
   </section>
+  <section class="about"><div class="stack" style="gap:16px"><span class="eyebrow">${t("aboutEy")}</span><h2>${t("aboutT")}</h2><p style="font-size:1.05rem">${t("aboutP1")}</p><p class="muted">${t("aboutP2")}</p>
+   <p class="small"><a href="mailto:${S.settings.email}">${S.settings.email}</a> · <a href="tel:${(S.settings.phone||"").replace(/\s/g,"")}">${S.settings.phone||""}</a> · RNAVT ${S.settings.rnavt||""}</p></div>
+   <div class="aboutgrid">${[1,2,3,4].map(i=>`<div class="card"><b>${t("aboutF"+i+"T")}</b><p class="muted small" style="margin-top:6px">${t("aboutF"+i)}</p></div>`).join("")}</div></section>
   <section class="card" style="background:var(--soft);border:0"><div class="row between"><div><span class="eyebrow">${t("venueLbl")}</span><h3 style="margin-top:4px">${VENUE.name}</h3><p class="muted small">${VENUE.address}</p></div><a class="btn ghost" href="https://www.google.com/maps/search/?api=1&query=${VENUE.lat},${VENUE.lng}" target="_blank" rel="noopener">${t("openMaps")}</a></div></section>
   <section class="stack"><h2>${t("howT")}</h2>
    <div class="grid3">
