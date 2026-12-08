@@ -490,7 +490,7 @@ const how=()=>`<section class="stack"><h2>${t("howT")}</h2><div class="grid3">
     <div class="card"><span class="pill ok">1</span><p style="margin-top:10px">${t("how1")}</p></div>
     <div class="card"><span class="pill warn">2</span><p style="margin-top:10px">${t("how2")}</p></div>
     <div class="card"><span class="pill info">3</span><p style="margin-top:10px">${t("how3")}</p></div></div></section>`;
-const facts=()=>`<div><span class="eyebrow">${t("nightsLbl")}</span><b class="num">${fmtD("2027-05-24",{day:"numeric"})}–${fmtD("2027-05-26",{day:"numeric",month:"short"})}</b></div><div><span class="eyebrow">${t("hotelsLbl")}</span><b class="num">${pubH().length}</b></div><div><span class="eyebrow">${t("fromN")}</span><b class="num">${eur(minP())}</b></div>`;
+const facts=()=>`<div><span class="eyebrow">${t("nightsLbl")}</span><b class="num">${fmtD("2027-05-24",{day:"numeric"})}–${fmtD("2027-05-26",{day:"numeric",month:"long"})}</b></div><div><span class="eyebrow">${t("hotelsLbl")}</span><b class="num">${pubH().length}</b></div><div><span class="eyebrow">${t("fromN")}</span><b class="num">${eur(minP())}</b></div>`;
 const priceLine=h=>`<span class="small muted">${t("fromN")} </span><b class="num price-big">${eur(h.rates.single)}</b><span class="small muted"> ${t("perNight")}</span>`;
 const walk=h=>`${h.walk.min} min ${tr("walk","a pé","a pie","à pied")} · ${h.walk.km} km`;
 const stars=h=>"★".repeat(h.stars||0);
