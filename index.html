@@ -411,6 +411,7 @@ let adminOn=false, adminTab="bookings", lastRef=null;
 /* ============ HELPERS ============ */
 const LOCS={en:"en-GB",pt:"pt-PT",es:"es-ES",fr:"fr-FR"};
 const tx=(pt,en,es,fr)=>({pt,en,es,fr}[lang]||en);
+const byPrice=(a,b)=>(a.rates.single-b.rates.single)||(a.rates.double-b.rates.double);
 const t=k=>(T[lang][k]??T.en[k]??k);
 const L=o=>o?(o[lang]||o.en||""):"";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -478,7 +479,7 @@ function croqui(h){
 function photoFig(src,label,cap){return `<figure>${src?`<img src="${esc(src)}" alt="${esc(label)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:""}${cap?`<figcaption>${esc(cap)}</figcaption>`:`<span>${esc(label)}</span>`}</figure>`}
 /* Home: "Editorial" layout (chosen 08/12/2026) */
 const tr=(en,pt,es,fr)=>({en,pt,es,fr}[lang]||en);
-const pubH=()=>S.hotels.filter(h=>h.public);
+const pubH=()=>S.hotels.filter(h=>h.public).sort(byPrice);
 const CONVENTO="https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/Convento_de_S%C3%A3o_Francisco_-_Coimbra_-_Portugal_%2852667661339%29.jpg/1920px-Convento_de_S%C3%A3o_Francisco_-_Coimbra_-_Portugal_%2852667661339%29.jpg";
 const CITY="https://images.unsplash.com/photo-1697992251532-3e3b197b4722?auto=format&fit=crop&w=1800&q=80";
 const img=(src,alt,cls="")=>src?`<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:"";
@@ -528,7 +529,7 @@ function hotelCard(h,pick){
     <a href="${gmaps(h,"transit")}" target="_blank" rel="noopener">${t("transitRoute")}</a></div>
    ${pick?`<button class="btn ${active?"":"ghost"}" data-pick="${h.id}">${active?"✓ "+t("chosen"):t("selHotel")}</button>`:`<a class="btn ghost" href="#book" data-pick="${h.id}">${t("bookNow")}</a>`}
   </article>`}
-function vHotels(){return `<div class="stack"><h1>${t("hotelsLbl")}</h1><div class="grid2">${S.hotels.filter(h=>h.public).map(h=>hotelCard(h)).join("")}</div></div>`}
+function vHotels(){return `<div class="stack"><h1>${t("hotelsLbl")}</h1><div class="grid2">${S.hotels.filter(h=>h.public).sort(byPrice).map(h=>hotelCard(h)).join("")}</div></div>`}
 function summaryBox(){
   const r=calc(cart);if(!r)return `<div class="card muted">${t("minOne")}</div>`;
   const ci=cart.nights[0],co=addDay(cart.nights[cart.nights.length-1],1);
@@ -549,7 +550,7 @@ function summaryBox(){
    <p class="small muted">${t("cityTax")} <b class="num">${eur(r.tax)}</b></p>
   </div>`}
 function vBook(){
-  const pub=S.hotels.filter(h=>h.public);
+  const pub=S.hotels.filter(h=>h.public).sort(byPrice);
   if(!cart.hotel&&pub.length===1)cart.hotel=pub[0].id;
   const h=hotel(cart.hotel);
   let cal="";
@@ -796,7 +797,7 @@ function aSettings(){const s=S.settings;const f=(k,l,type="text")=>`<label>${l}<
 
 /* ============ TERMS (adapted from the agency's general conditions, DL 17/2018) ============ */
 function termsSections(){const s=S.settings;const id=`${esc(s.holder)}, ${esc(s.address)}, NIF ${esc(s.nif)}, RNAVT n.º ${esc(s.rnavt)}, tel. ${esc(s.phone)}, ${esc(s.email)}`;
- const hotels=S.hotels.filter(h=>h.public).map(h=>`<li><b>${esc(h.name)}</b>: ${esc(L(h.cancel)||(tx("Condições a indicar.","Conditions to be confirmed.","Condiciones por confirmar.","Conditions à confirmer.")))}</li>`).join("");
+ const hotels=S.hotels.filter(h=>h.public).sort(byPrice).map(h=>`<li><b>${esc(h.name)}</b>: ${esc(L(h.cancel)||(tx("Condições a indicar.","Conditions to be confirmed.","Condiciones por confirmar.","Conditions à confirmer.")))}</li>`).join("");
  return lang==="pt"?[
  ["1. Organização","O serviço de reservas de alojamento para a Jnation 2027 é organizado e comercializado por "+id+". As presentes condições obedecem ao Decreto-Lei n.º 17/2018, de 8 de março. Juntamente com a confirmação de reserva enviada por email, constituem o contrato entre as partes."],
  ["2. Reservas e pagamento","<ul><li>As noites a verde são confirmadas de imediato, sujeitas a pagamento. As noites a amarelo (a pedido) dependem de confirmação do hotel; nada é cobrado antes dessa confirmação.</li><li>Pagamento por cartão: processado pela Stripe; a agência não guarda dados de cartão. A reserva fica confirmada com o pagamento aprovado.</li><li>Pagamento por transferência: o valor deve ser transferido em "+s.transferDays+" dias para o IBAN indicado, com a referência da reserva no descritivo. Todas as despesas bancárias são do ordenante (opção OUR). Se o valor recebido for inferior ao devido, a reserva fica pendente até ser paga a diferença.</li><li>A agência pode anular reservas cujo pagamento não seja feito nestas condições, libertando os quartos.</li></ul>"],
