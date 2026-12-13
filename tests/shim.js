@@ -34,6 +34,9 @@ const RPC = {
   is_admin: () => ['select to_json(public.is_admin()) j', []],
   admin_set_occupancy: a => ['select to_json(public.admin_set_occupancy(p_ref => $1, p_occ => $2, p_fee => $3, p_guest2 => $4, p_expect => $5)) j',
     [a.p_ref, a.p_occ, a.p_fee === undefined ? false : a.p_fee, a.p_guest2 === undefined ? null : a.p_guest2, a.p_expect === undefined ? null : a.p_expect]],
+  admin_add_payment: a => ['select to_json(public.admin_add_payment(p_ref => $1, p_amount => $2, p_method => $3, p_date => $4::date, p_note => $5, p_line => $6)) j',
+    [a.p_ref, a.p_amount, a.p_method, a.p_date === undefined ? null : a.p_date, a.p_note === undefined ? null : a.p_note, a.p_line === undefined ? null : a.p_line]],
+  admin_set_invoice: a => ['select to_json(public.admin_set_invoice(p_ref => $1, p_invoice => $2, p_notes => $3)) j', [a.p_ref, a.p_invoice === undefined ? null : a.p_invoice, a.p_notes === undefined ? null : a.p_notes]],
   create_booking: a => ['select public.create_booking($1::jsonb) j', [JSON.stringify(a.p)]],
   get_booking: a => ['select public.get_booking($1, $2) j', [a.p_ref, a.p_email]],
 };

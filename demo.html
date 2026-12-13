@@ -373,6 +373,9 @@ let mem=null;
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function acctPersist(hid,msg){save();toast(msg)}
+function bookingPay(b,p){b.received=r2(b.received+p.amount);if(["pending","proof"].includes(b.status)&&b.received+0.009>=b.total)b.status="paid";
+  b.log=(b.log||[]).concat([{at:new Date().toISOString(),event:"payment",amount:p.amount,method:p.method,date:p.date,desc:p.note||null}]);save();return Promise.resolve(b)}
+function bookingInvoice(b,inv,notes){if((b.invoiceNo||"")!==inv)b.log=(b.log||[]).concat([{at:new Date().toISOString(),event:"invoice",invoice:inv||null}]);b.invoiceNo=inv;b.adminNotes=notes;save();return Promise.resolve(b)}
 // Example hotel accounts for the demo only (made-up NET values, not the real contracts)
 const SEED_ACCOUNTS={aeminium:{net:{single:100,double:110},deposits:[{days:90,pct:20},{days:30,pct:60},{days:7,pct:20}],notes:"Valores de exemplo."},dluis:{net:{single:70,double:80},deposits:[],roomingDue:"2027-03-24",notes:"Valores de exemplo."},vilagale:{net:{single:105,double:120},deposits:[{days:90,pct:25},{days:60,pct:25},{days:30,pct:25},{days:7,pct:25}],notes:"Valores de exemplo."}};
 let S=load()||seed();if(!S.accounts)S.accounts=clone(SEED_ACCOUNTS);
@@ -613,8 +616,8 @@ function vFaq(){const st=S.settings;return `<div class="stack"><h1>${t("faqT")}<
 function vAdmin(){
   if(!adminOn)return `<div class="stack" style="max-width:420px"><h1>Painel da agência</h1>
    <form class="card stack" id="login"><label for="a-pass">Palavra-passe (demo: <span class="mono">jnation</span>)<input id="a-pass" type="password" autocomplete="current-password"></label><button class="btn">Entrar</button></form></div>`;
-  const tabs=[["bookings","Reservas"],["import","Importar extrato"],["stock","Stock"],["org","Stock organização"],["accounts","Conta corrente"],["rooming","Rooming list"],["hotels","Hotéis e preços"],["settings","Definições"]];
-  const body={bookings:aBookings,import:aImport,stock:aStock,org:aOrg,hotels:aHotels,settings:aSettings,accounts:aAccounts,rooming:aRooming}[adminTab]();
+  const tabs=[["bookings","Reservas"],["import","Importar extrato"],["stock","Stock"],["org","Stock organização"],["accounts","Conta corrente"],["deadlines","Prazos"],["rooming","Rooming list"],["hotels","Hotéis e preços"],["settings","Definições"]];
+  const body={bookings:aBookings,import:aImport,stock:aStock,org:aOrg,hotels:aHotels,settings:aSettings,accounts:aAccounts,rooming:aRooming,deadlines:aDeadlines}[adminTab]();
   return `<div class="stack"><div class="row between"><h1>Painel da agência</h1><span class="small muted">Pangea, Lda · só em português</span></div>
    ${adminAlerts()}<div class="tabs">${tabs.map(x=>`<button data-tab="${x[0]}" class="${adminTab===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>${body}</div>`}
 const PT_ST={request:"A pedido",pending:"Aguarda pagamento",proof:"Comprovativo recebido",paid:"Pago",cancelled:"Cancelada"};
@@ -655,13 +658,14 @@ function aBookings(){
     <td>${b.method==="card"?"Cartão":"Transferência"}${b.proof?`<br><span class="small muted">📎 ${esc(b.proof)}</span>`:""}</td>
     <td class="r num">${eur(b.total)}</td>
     <td class="r num">${eur(b.received)}${b.received>0&&diff>0.009?`<br><span class="small" style="color:var(--bad)">falta ${eur(diff)}</span>`:""}${b.status!=="cancelled"&&diff<-0.009?`<br><span class="small" style="color:var(--bad)">a devolver ${eur(-diff)}</span>`:""}</td>
-    <td>${ptPill(b.status)}</td>
+    <td>${ptPill(b.status)}${overduePill(b)}${b.invoiceNo?`<br><span class="small muted">Fatura ${esc(b.invoiceNo)}</span>`:""}</td>
     <td><div class="row" style="gap:6px">
      ${b.status==="request"?`<button class="btn sm" data-act="confirmreq" data-ref="${b.ref}">Hotel confirmou</button>`:""}
      ${b.status==="pending"||b.status==="proof"?`<button class="btn ghost sm" data-act="markpaid" data-ref="${b.ref}">Marcar pago</button>`:""}
      ${b.status==="paid"&&Math.abs(diff)>0.009?`<button class="btn sm" data-act="settle" data-ref="${b.ref}">${diff>0?"Diferença recebida":"Diferença devolvida"}</button>`:""}
      ${b.status!=="cancelled"&&h&&(h.allowDouble||b.occ==="double")?`<button class="btn ghost sm" data-act="occ" data-ref="${b.ref}">${b.occ==="double"?"Passar a individual":"Passar a duplo"}</button>`:""}
-     ${b.status!=="cancelled"?`<button class="btn ghost sm" data-act="cancel" data-ref="${b.ref}">Cancelar</button>`:""}</div></td></tr>${occEdit&&occEdit.ref===b.ref&&h?occPanel(b):""}`}).join("")}
+     ${bxButtons(b)}
+     ${b.status!=="cancelled"?`<button class="btn ghost sm" data-act="cancel" data-ref="${b.ref}">Cancelar</button>`:""}</div></td></tr>${occEdit&&occEdit.ref===b.ref&&h?occPanel(b):""}${bxPanel(b)}`}).join("")}
    </tbody></table></div>
    <p class="small muted">"Hotel confirmou" passa um pedido a "Aguarda pagamento" e (no site real) envia ao cliente o email com os dados de pagamento. A fatura é emitida por vocês no vosso programa de faturação. "Passar a duplo" ou "Passar a individual" mostra o novo preço antes de confirmar; numa reserva já paga, a diferença fica assinalada até carregar em "Diferença recebida" ou "Diferença devolvida".</p>`}
 function aImport(){return `<div class="grid2" style="align-items:start"><div class="card stack">
@@ -864,6 +868,7 @@ function accountCard(h,m){const a=m.a;
     <label>Base dos depósitos (€, vazio = automático)<input name="base" type="number" step="0.01" min="0" value="${a.base??""}"></label>
     <label>Enviar rooming list ao hotel até<input name="roomingDue" type="date" value="${a.roomingDue}"></label></div>
     <label>Plano de depósitos: dias antes:percentagem, separados por vírgulas<input name="deps" placeholder="120:10, 90:40, 60:30, 30:20" value="${a.deposits.map(d=>d.days+":"+d.pct).join(", ")}"></label>
+    <label>Outros prazos (um por linha: data e descrição, ex.: 24/01/2027 1.ª posição de vendas)<textarea name="deadlines" rows="4">${esc((a.deadlines||[]).map(d=>dPT(d.date)+" "+d.label).join("\n"))}</textarea></label>
     <label>Notas internas<textarea name="notes">${esc(a.notes)}</textarea></label>
     <div class="row"><button class="btn sm">Gravar</button></div></form></details>
   ${a.notes?`<p class="small muted">Notas: ${esc(a.notes)}</p>`:""}</div>`}
@@ -905,25 +910,28 @@ function roomingSheet(h){const x=roomingAoa(h,rl);return {name:h.name,aoa:[...x.
 function bookingMatches(b){const h=hotel(b.hotel);
   if(bf.h&&b.hotel!==bf.h)return false;
   if(bf.st){const diff=Math.abs(b.total-b.received)>0.009;
-    if(bf.st==="open"?!["pending","proof"].includes(b.status):bf.st==="diff"?!(b.status==="paid"&&diff):b.status!==bf.st)return false}
+    const ok={open:()=>["pending","proof"].includes(b.status),diff:()=>b.status==="paid"&&diff,overdue:()=>overdueDays(b)>0,toinvoice:()=>b.status==="paid"&&!b.invoiceNo}[bf.st];
+    if(ok?!ok():b.status!==bf.st)return false}
   if(bf.q.trim()){const g=b.guest||{};const hay=normTxt([b.ref,g.fname,g.lname,g.guest2,g.email,g.company,g.phone,h?h.name:""].join(" "));
     if(!normTxt(bf.q).split(" ").every(w=>hay.includes(w)))return false}
   return true}
 function bookingFilters(n,total){const hs=S.hotels.filter(h=>S.bookings.some(b=>b.hotel===h.id)||h.public);
   return `<div class="card row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
    <label style="flex:1;min-width:200px">Pesquisar (nome, referência, email, empresa)<input id="bf-q" value="${esc(bf.q)}" placeholder="ex.: Silva ou JN27-AB12" autocomplete="off"></label>
-   <label>Estado<select id="bf-st">${[["","Todos"],["request","A pedido"],["open","Por pagar (aguarda pagamento ou comprovativo)"],["pending","Aguarda pagamento"],["proof","Comprovativo recebido"],["paid","Pago"],["diff","Pago com diferença por acertar"],["cancelled","Cancelada"]].map(([k,l])=>`<option value="${k}" ${bf.st===k?"selected":""}>${l}</option>`).join("")}</select></label>
+   <label>Estado<select id="bf-st">${[["","Todos"],["request","A pedido"],["open","Por pagar (aguarda pagamento ou comprovativo)"],["pending","Aguarda pagamento"],["proof","Comprovativo recebido"],["paid","Pago"],["diff","Pago com diferença por acertar"],["overdue","Transferência com prazo passado"],["toinvoice","Pago e ainda sem fatura"],["cancelled","Cancelada"]].map(([k,l])=>`<option value="${k}" ${bf.st===k?"selected":""}>${l}</option>`).join("")}</select></label>
    <label>Hotel<select id="bf-h"><option value="">Todos</option>${hs.map(h=>`<option value="${h.id}" ${bf.h===h.id?"selected":""}>${esc(h.name)}</option>`).join("")}</select></label>
    ${bf.q||bf.st||bf.h?'<button class="btn ghost sm" id="bf-clear">Limpar filtros</button>':""}
    <button class="btn sm" id="bf-xlsx">Exportar Excel</button>
    <span class="small muted" id="bf-count" style="width:100%">${n===total?total+" reserva"+(total===1?"":"s"):n+" de "+total+" reservas"}</span></div>`}
 function bookingsSheet(){const rows=[...S.bookings].filter(bookingMatches).sort((a,b)=>b.created.localeCompare(a.created));
-  return [["Ref.","Data da reserva","Estado","Hotel","Check-in","Check-out","Noites","Quartos","Tipo","Nome","Apelido","2.º hóspede","Email","Telefone","País","Empresa","NIF","Método","Total (€)","Recebido (€)","Diferença (€)","Hora de chegada","Notas"],
-   ...rows.map(b=>{const g=b.guest||{},h=hotel(b.hotel);return [b.ref,dPT((b.created||"").slice(0,10)),PT_ST[b.status]||b.status,h?h.name:b.hotel,dPT(checkin(b)),dPT(checkout(b)),b.nights.length,b.rooms,occPT(b.occ),g.fname||"",g.lname||"",g.guest2||"",g.email||"",g.phone||"",g.country||"",g.company||"",g.vat||"",b.method==="card"?"Cartão":"Transferência",r2(b.total),r2(b.received),r2(b.total-b.received),g.arrival||"",g.notes||""]})]}
+  return [["Ref.","Data da reserva","Estado","Hotel","Check-in","Check-out","Noites","Quartos","Tipo","Nome","Apelido","2.º hóspede","Email","Telefone","País","Empresa","NIF","Método","Total (€)","Recebido (€)","Diferença (€)","Hora de chegada","Notas","Fatura","Notas internas"],
+   ...rows.map(b=>{const g=b.guest||{},h=hotel(b.hotel);return [b.ref,dPT((b.created||"").slice(0,10)),PT_ST[b.status]||b.status,h?h.name:b.hotel,dPT(checkin(b)),dPT(checkout(b)),b.nights.length,b.rooms,occPT(b.occ),g.fname||"",g.lname||"",g.guest2||"",g.email||"",g.phone||"",g.country||"",g.company||"",g.vat||"",b.method==="card"?"Cartão":"Transferência",r2(b.total),r2(b.received),r2(b.total-b.received),g.arrival||"",g.notes||"",b.invoiceNo||"",b.adminNotes||""]})]}
 /* ---- reminders shown on every admin tab */
 function adminAlerts(){const out=[];S.hotels.forEach(h=>{if(!S.accounts||!S.accounts[h.id])return;const m=hotelMoney(h),a=m.a;
   if(m.next&&m.next.left<=14)out.push(`${esc(h.name)}: depósito de ${eur(r2(m.next.cumDue-m.paid))} ${m.next.left<0?"em atraso desde":"até"} ${dPT(m.next.due)}`);
   if(a.roomingDue&&!a.roomingSent&&daysTo(a.roomingDue)<=14)out.push(`${esc(h.name)}: enviar rooming list ${daysTo(a.roomingDue)<0?"(prazo passou a":"até"} ${dPT(a.roomingDue)}${daysTo(a.roomingDue)<0?")":""}`)});
+  (S.hotels||[]).forEach(h=>{const a=S.accounts&&S.accounts[h.id];if(!a)return;(a.deadlines||[]).forEach(d=>{if(!d.done&&daysTo(d.date)<=14)out.push(`${esc(h.name)}: ${esc(d.label)} ${daysTo(d.date)<0?"(passou a":"até"} ${dPT(d.date)}${daysTo(d.date)<0?")":""}`)})});
+  const od=S.bookings.filter(b=>overdueDays(b)>0).length;if(od)out.push(`${od} transferência${od===1?"":"s"} com prazo passado (filtre em Reservas)`);
   return out.length?`<div class="note"><b>A tratar:</b> ${out.join(" · ")}</div>`:""}
 document.addEventListener("click",e=>{const el=e.target.closest("[data-paydel],[data-rlx],[data-rlsent],#bf-clear,#bf-xlsx");if(!el)return;
   if(el.dataset.paydel){if(payDel!==el.dataset.paydel){payDel=el.dataset.paydel;render();return}
@@ -945,8 +953,84 @@ document.addEventListener("submit",e=>{const f=e.target;
   if(f.dataset.acctform){e.preventDefault();const hid=f.dataset.acctform,a=acct(hid),v=n=>f.elements[n].value;const deps=parseDeps(v("deps"));
     if(deps.some(d=>!d)){toast('Plano de depósitos inválido. Use o formato "90:20, 30:60".');return}
     const sum=deps.reduce((s,d)=>s+d.pct,0);if(sum>100.001){toast("As percentagens dos depósitos somam "+sum+"%, mais de 100%.");return}
+    const dls=parseDeadlines(v("deadlines"));if(dls.some(d=>!d)){toast("Outros prazos: use uma linha por prazo, começando pela data (ex.: 24/01/2027 1.ª posição de vendas).");return}
+    const old=a.deadlines||[];a.deadlines=dls.map(d=>({...d,done:!!(old.find(o=>o.date===d.date&&o.label===d.label)||{}).done}));
     Object.assign(a,{net:{single:+v("nsingle")||0,double:+v("ndouble")||0},refDate:v("refDate")||a.refDate,base:v("base")===""?null:+v("base"),roomingDue:v("roomingDue"),deposits:deps,notes:v("notes")});
     acctPersist(hid,"Conta do hotel gravada.");render();return}
+});
+
+/* ============ ADMIN: payments, overdue transfers, invoicing, history, deadlines ============ */
+let bx=null; // {ref, kind:"pay"|"inv"|"hist"}
+const PAY_M={transfer:"Transferência",mbway:"MB WAY",card:"Cartão",cash:"Numerário",other:"Outro"};
+function payDue(b){const d=b.created?addDay(String(b.created).slice(0,10),+S.settings.transferDays||0):null;return d}
+function overdueDays(b){if(b.method!=="transfer"||!["pending","proof"].includes(b.status)||!b.created)return 0;const d=daysTo(payDue(b));return d<0?-d:0}
+function overduePill(b){const n=overdueDays(b);return n?`<br><span class="pill bad">Prazo passou há ${n} dia${n===1?"":"s"}</span>`:""}
+function reminderLink(b){const g=b.guest||{},s=S.settings,l=["pt","es","fr"].includes(g.lang)?g.lang:"en",due=r2(b.total-b.received);
+  const T4={en:["Reminder: payment for booking ","Dear ",",\n\nWe have not yet received the bank transfer for your Jnation 2027 booking "," ("," €). To keep your rooms, please transfer the amount below within 2 days, with the reference in the transfer description. If you have already paid, please reply with the transfer receipt.\n\n","Amount","Beneficiary","Reference","Bank charges: OUR (paid by the sender).\n\nKind regards,\n"],
+    pt:["Lembrete: pagamento da reserva ","Caro(a) ",",\n\nAinda não recebemos a transferência da sua reserva Jnation 2027 "," ("," €). Para manter os quartos, transfira o valor abaixo nos próximos 2 dias, com a referência no descritivo. Se já pagou, responda com o comprovativo.\n\n","Valor","Beneficiário","Referência","Despesas bancárias: OUR (do ordenante).\n\nCumprimentos,\n"],
+    es:["Recordatorio: pago de la reserva ","Estimado/a ",",\n\nTodavía no hemos recibido la transferencia de su reserva Jnation 2027 "," ("," €). Para mantener las habitaciones, transfiera el importe indicado en los próximos 2 días, con la referencia en el concepto. Si ya ha pagado, responda con el justificante.\n\n","Importe","Beneficiario","Referencia","Gastos bancarios: OUR (a cargo del ordenante).\n\nUn saludo,\n"],
+    fr:["Rappel : paiement de la réservation ","Bonjour ",",\n\nNous n'avons pas encore reçu le virement de votre réservation Jnation 2027 "," ("," €). Pour conserver vos chambres, merci de virer le montant ci-dessous sous 2 jours, avec la référence dans le libellé. Si vous avez déjà payé, répondez avec le justificatif.\n\n","Montant","Bénéficiaire","Référence","Frais bancaires : OUR (à la charge de l'émetteur).\n\nCordialement,\n"]}[l];
+  const amt=due.toFixed(2);
+  const body=`${T4[1]}${g.fname||""}${T4[2]}${b.ref}${T4[3]}${amt}${T4[4]}${T4[5]}: ${amt} €\n${T4[6]}: ${s.holder}\nIBAN: ${s.iban}\nBIC/SWIFT: ${s.bic}\n${T4[7]}: ${b.ref}\n${T4[8]}${s.holder}\n${s.email} · ${s.phone}`;
+  return `mailto:${encodeURIComponent(g.email||"")}?subject=${encodeURIComponent(T4[0]+b.ref)}&body=${encodeURIComponent(body)}`}
+function invoiceText(b){const g=b.guest||{},h=hotel(b.hotel),n=b.nights.length;
+  return [`Cliente: ${g.company||((g.fname||"")+" "+(g.lname||"")).trim()}`,g.company?`Hóspede: ${g.fname||""} ${g.lname||""}`:"",`NIF: ${g.vat||"(consumidor final)"}`,`País: ${g.country||""}`,`Email: ${g.email||""}`,
+    `Descrição: Alojamento ${h?h.name:b.hotel}, ${n} noite${n===1?"":"s"} (${dPT(checkin(b))} a ${dPT(checkout(b))}), ${b.rooms} quarto${b.rooms===1?"":"s"} ${occPT(b.occ).toLowerCase()}, pequeno-almoço incluído. Jnation 2027. Reserva ${b.ref}.`,
+    `Valor: ${r2(b.total).toFixed(2).replace(".",",")} € (IVA incluído)`,`Recebido: ${r2(b.received).toFixed(2).replace(".",",")} € por ${b.method==="card"?"cartão":"transferência"}`].filter(Boolean).join("\n")}
+function logLine(e){const at=e.at?new Date(e.at).toLocaleString("pt-PT",{dateStyle:"short",timeStyle:"short"}):"";const by=e.by?` · ${esc(e.by)}`:"";
+  const m={created:"Reserva criada",proof:"Comprovativo enviado pelo cliente",bank:`Transferência importada do extrato: ${eur(+e.amount||0)}${e.desc?" · "+esc(e.desc):""}`,
+    payment:`Pagamento registado: ${eur(+e.amount||0)} por ${PAY_M[e.method]||esc(e.method)}${e.date?" em "+dPT(String(e.date).slice(0,10)):""}${e.desc?" · "+esc(e.desc):""}`,
+    occupancy:`${e.to==="double"?"Passou a duplo":"Passou a individual"}: ${eur(+e.oldTotal||0)} → ${eur(+e.newTotal||0)}`,invoice:`Fatura ${e.invoice?esc(e.invoice):"(removida)"}`,
+    stripe:"Pagamento por cartão (Stripe)",paid:"Pago"}[e.event];
+  const txt=m||(/^mail:/.test(e.event||"")?"Email enviado: "+esc(e.event.slice(5)):esc(e.event||"?"));return `<li><span class="num small muted">${at}</span> ${txt}${by}</li>`}
+function bxPanel(b){if(!bx||bx.ref!==b.ref)return "";const due=r2(b.total-b.received);let inner="";
+  if(bx.kind==="pay")inner=`<b>${b.ref} · registar pagamento</b><span class="small muted">Use para MB WAY, transferências que não vieram no extrato, numerário ou um acerto. Um valor negativo regista uma devolução. Quando o recebido cobre o total, a reserva passa a Pago e o cliente recebe a confirmação.</span>
+    <form class="row" data-bxpay="${b.ref}" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
+     <label>Valor (€)<input name="amount" type="number" step="0.01" value="${due>0?due.toFixed(2):""}" required></label>
+     <label>Método<select name="method">${Object.entries(PAY_M).map(([k,l])=>`<option value="${k}" ${k===(b.method==="card"?"card":"transfer")?"selected":""}>${l}</option>`).join("")}</select></label>
+     <label>Data<input name="date" type="date" value="${todayISO()}"></label>
+     <label style="flex:1;min-width:160px">Nota<input name="note" maxlength="120" placeholder="ex.: MB WAY 912…"></label>
+     <button class="btn sm">Registar</button><button type="button" class="btn ghost sm" data-bxclose="1">Fechar</button></form>`;
+  if(bx.kind==="inv")inner=`<b>${b.ref} · faturação</b><span class="small muted">Copie os dados para o programa de faturação e depois indique aqui o número da fatura.</span>
+    <textarea readonly class="mono small" rows="8" id="bx-invtext">${esc(invoiceText(b))}</textarea>
+    <div class="row" style="gap:8px"><button type="button" class="btn ghost sm" data-copy="${esc(invoiceText(b))}">Copiar dados</button></div>
+    <form class="stack" data-bxinv="${b.ref}" style="gap:8px"><div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
+     <label>N.º da fatura<input name="inv" maxlength="60" value="${esc(b.invoiceNo||"")}" placeholder="ex.: FR 2027/15"></label></div>
+     <label>Notas internas (o cliente não vê)<textarea name="notes" rows="2" maxlength="1000">${esc(b.adminNotes||"")}</textarea></label>
+     <div class="row" style="gap:8px"><button class="btn sm">Gravar</button><button type="button" class="btn ghost sm" data-bxclose="1">Fechar</button></div></form>`;
+  if(bx.kind==="hist")inner=`<b>${b.ref} · histórico</b><ul class="small" style="margin:0;padding-left:18px">${(b.log||[]).map(logLine).join("")||"<li>Sem registos.</li>"}</ul>
+    ${b.adminNotes?`<span class="small"><b>Notas internas:</b> ${esc(b.adminNotes)}</span>`:""}<div><button type="button" class="btn ghost sm" data-bxclose="1">Fechar</button></div>`;
+  return `<tr><td colspan="8" style="background:var(--soft)"><div class="stack" style="gap:10px;max-width:720px;padding:4px 0">${inner}</div></td></tr>`}
+function bxButtons(b){return `<button class="btn ghost sm" data-bx="pay" data-ref="${b.ref}">Pagamento</button>${b.status==="paid"?`<button class="btn ${b.invoiceNo?"ghost ":""}sm" data-bx="inv" data-ref="${b.ref}">${b.invoiceNo?"Fatura "+esc(b.invoiceNo):"Faturar"}</button>`:""}
+  ${overdueDays(b)&&b.guest&&b.guest.email?`<a class="btn ghost sm" href="${reminderLink(b)}">Lembrete</a>`:""}<button class="btn ghost sm" data-bx="hist" data-ref="${b.ref}">Histórico</button>`}
+/* ---- deadlines across hotels */
+function parseDeadlines(s){return String(s||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>{let m=x.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/);if(m)return {date:m[1],label:m[2]};
+  m=x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s+(.+)$/);return m?{date:`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`,label:m[4]}:null})}
+function allDeadlines(){const out=[];S.hotels.forEach(h=>{const has=S.accounts&&S.accounts[h.id];if(!h.public&&!has)return;const m=hotelMoney(h),a=m.a;
+  m.deps.forEach(d=>out.push({date:d.due,hotel:h.name,label:`Depósito ${d.pct}% (${d.days} dias antes): ${eur(d.amt)}${d.ok?"":" · falta "+eur(Math.min(d.amt,r2(d.cumDue-m.paid)))}`,done:d.ok,kind:"dep"}));
+  if(h.release)out.push({date:h.release,hotel:h.name,label:"Release: quartos não vendidos voltam ao hotel",done:false,kind:"rel"});
+  if(a.roomingDue)out.push({date:a.roomingDue,hotel:h.name,label:"Enviar rooming list"+(a.roomingSent?" (enviada a "+dPT(a.roomingSent)+")":""),done:!!a.roomingSent,kind:"rl"});
+  (a.deadlines||[]).forEach(d=>out.push({date:d.date,hotel:h.name,label:d.label,done:!!d.done,kind:"own",id:d.date+"|"+d.label}))});
+  return out.sort((x,y)=>x.date.localeCompare(y.date))}
+function aDeadlines(){const ds=allDeadlines(),open=ds.filter(d=>!d.done);
+  const pill=d=>{if(d.done)return '<span class="pill ok">Feito</span>';const n=daysTo(d.date);return n<0?`<span class="pill bad">Passou há ${-n} dia${n===-1?"":"s"}</span>`:`<span class="pill ${n<=14?"warn":"grey"}">${n===0?"Hoje":"Faltam "+n+" dia"+(n===1?"":"s")}</span>`};
+  return `<div class="note">Todos os prazos dos contratos num só sítio: depósitos (do plano em Conta corrente, marcados como feitos quando os pagamentos ao hotel os cobrem), release, rooming list e os prazos que escrever em Conta corrente › Configurar › Outros prazos (posições de vendas, redução de quartos, cancelamento sem custos…). Os prazos a 14 dias ou menos aparecem também na barra "A tratar".</div>
+  <div class="card tbl"><table><thead><tr><th>Data</th><th>Hotel</th><th>O quê</th><th>Estado</th><th></th></tr></thead><tbody>
+  ${ds.length?ds.map(d=>`<tr style="${d.done?"opacity:.55":""}"><td class="num">${dPT(d.date)}</td><td>${esc(d.hotel)}</td><td>${esc(d.label)}</td><td>${pill(d)}</td><td class="r">${d.kind==="own"?`<button class="btn ghost sm" data-dldone="${esc(S.hotels.find(h=>h.name===d.hotel).id)}|${esc(d.id)}">${d.done?"Reabrir":"Marcar feito"}</button>`:""}</td></tr>`).join(""):'<tr><td colspan="5" class="muted">Sem prazos. Preencha os planos de depósitos e outros prazos em Conta corrente › Configurar.</td></tr>'}
+  </tbody></table></div><p class="small muted">${open.length} prazo${open.length===1?"":"s"} por cumprir.</p>`}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-bx],[data-bxclose],[data-dldone]");if(!el)return;
+  if(el.dataset.bx){bx=bx&&bx.ref===el.dataset.ref&&bx.kind===el.dataset.bx?null:{ref:el.dataset.ref,kind:el.dataset.bx};render();return}
+  if(el.dataset.bxclose){bx=null;render();return}
+  if(el.dataset.dldone){const i=el.dataset.dldone.indexOf("|"),hid=el.dataset.dldone.slice(0,i),id=el.dataset.dldone.slice(i+1),a=acct(hid);
+    const d=(a.deadlines||[]).find(x=>x.date+"|"+x.label===id);if(d){d.done=!d.done;acctPersist(hid,d.done?"Prazo marcado como feito.":"Prazo reaberto.");render()}return}
+});
+document.addEventListener("submit",e=>{const f=e.target;
+  if(f.dataset.bxpay){e.preventDefault();const b=S.bookings.find(x=>x.ref===f.dataset.bxpay),amt=r2(+f.elements.amount.value);if(!b)return;
+    if(!amt){toast("Indique o valor.");return}const btn=f.querySelector("button");btn.disabled=true;
+    bookingPay(b,{amount:amt,method:f.elements.method.value,date:f.elements.date.value||null,note:f.elements.note.value.trim()}).then(nb=>{btn.disabled=false;if(!nb)return;bx=null;render();
+      toast(`Pagamento de ${eur(amt)} registado.`+(nb.status==="paid"&&b.status!=="paid"?" Reserva passou a Pago.":Math.abs(nb.total-nb.received)>0.009?` Falta ${eur(r2(nb.total-nb.received))}.`:""))});return}
+  if(f.dataset.bxinv){e.preventDefault();const b=S.bookings.find(x=>x.ref===f.dataset.bxinv);if(!b)return;
+    bookingInvoice(b,f.elements.inv.value.trim(),f.elements.notes.value.trim()).then(nb=>{if(!nb)return;bx=null;render();toast(nb.invoiceNo?"Fatura "+nb.invoiceNo+" registada.":"Gravado.")});return}
 });
 
 /* ============ TERMS (adapted from the agency's general conditions, DL 17/2018) ============ */
