@@ -406,7 +406,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let S={settings:clone(SETTINGS),hotels:[],org:[],bookings:[]};
 let lang=(()=>{try{const v=localStorage.getItem("jn27-lang");return ["en","pt","es","fr"].includes(v)?v:"en"}catch(e){return "en"}})();
 const cart={hotel:null,nights:[],occ:"single",rooms:1,extra:"none",guest:{},pay:null,anchor:null};
-let adminOn=false, adminTab="bookings", lastRef=null;
+let adminOn=false, adminTab="bookings", lastRef=null, occEdit=null;
 
 /* ============ HELPERS ============ */
 const LOCS={en:"en-GB",pt:"pt-PT",es:"es-ES",fr:"fr-FR"};
@@ -649,13 +649,33 @@ function vAdmin(){
    <div class="tabs">${tabs.map(x=>`<button data-tab="${x[0]}" class="${adminTab===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>${body}</div>`}
 const PT_ST={request:"A pedido",pending:"Aguarda pagamento",proof:"Comprovativo recebido",paid:"Pago",cancelled:"Cancelada"};
 function ptPill(s){const m={request:"warn",pending:"info",proof:"info",paid:"ok",cancelled:"grey"};return `<span class="pill ${m[s]}">${PT_ST[s]}</span>`}
+/* Occupancy change (single <-> double). The price is revised by the difference between the hotel's
+   current rates x nights x rooms (transfer discount applied), plus the change fee when chosen.
+   Amounts are worked out in cents, rounding halves away from zero like the database does. */
+function roundAway(x){return Math.sign(x)*Math.round(Math.abs(x))}
+function occQuote(b,withFee){const h=hotel(b.hotel),s=S.settings,to=b.occ==="double"?"single":"double";
+  const dList=roundAway((priceOf(h,to)-priceOf(h,b.occ))*b.nights.length*b.rooms*100);
+  const dTot=b.method==="transfer"?roundAway(dList*(100-(+s.discount||0))/100):dList;
+  const fee=withFee?Math.round((+s.changeFee||0)*100):0;
+  return {to,fee:fee/100,total:(Math.round(b.total*100)+dTot+fee)/100,listTotal:(Math.round((b.listTotal??b.total)*100)+dList+fee)/100}}
+function occDiff(total,received){const d=Math.round((total-received)*100)/100;return received>0&&d>0.009?"falta receber "+eur(d):received>0&&d<-0.009?"a devolver "+eur(-d):""}
+function occMsg(b){const d=occDiff(b.total,b.received);return (b.occ==="double"?"Passou a duplo":"Passou a individual")+". Novo total "+eur(b.total)+(d?", "+d:"")+". Avise o cliente do novo valor."}
+function occPanel(b){const q=occQuote(b,occEdit.fee),s=S.settings,d=occDiff(q.total,b.received);
+  return `<tr><td colspan="8" style="background:var(--soft)"><div class="stack" style="gap:10px;max-width:640px;padding:4px 0">
+   <b>${b.ref} · ${b.occ==="double"?"duplo → individual":"individual → duplo"}${b.rooms>1?" ("+b.rooms+" quartos)":""}</b>
+   <span class="num" id="occ-sum">Total atual ${eur(b.total)} · <b>novo total ${eur(q.total)}</b>${d?" · "+d:""}</span>
+   ${q.to==="double"?`<label for="occ-g2">Nome do 2.º hóspede (opcional)<input id="occ-g2" maxlength="80" value="${esc(occEdit.guest2||"")}"></label>`:""}
+   ${+s.changeFee?`<label for="occ-fee" style="flex-direction:row;align-items:center;gap:8px"><input id="occ-fee" type="checkbox" style="width:auto" ${occEdit.fee?"checked":""}>Cobrar a taxa de alteração de ${eur(+s.changeFee)}</label>`:""}
+   <div class="row" style="gap:6px"><button class="btn sm" data-act="occ-ok" data-ref="${b.ref}">Confirmar alteração</button><button class="btn ghost sm" data-act="occ-no" data-ref="${b.ref}">Não alterar</button></div>
+   <span class="small muted">O estado da reserva não muda e o cliente não é avisado automaticamente.</span></div></td></tr>`}
 function aBookings(){
   const bs=[...S.bookings].sort((a,b)=>b.created.localeCompare(a.created));
   const cnt=k=>bs.filter(b=>b.status===k).length;
   const sumPaid=bs.filter(b=>b.status==="paid").reduce((a,b)=>a+b.received,0);
+  const nDiff=bs.filter(b=>b.status==="paid"&&Math.abs(b.total-b.received)>0.009).length;
   return `<div class="grid3">
     <div class="card"><span class="eyebrow">A pedido</span><h2 class="num">${cnt("request")}</h2><p class="small muted">confirmar com o hotel</p></div>
-    <div class="card"><span class="eyebrow">Por pagar</span><h2 class="num">${cnt("pending")+cnt("proof")}</h2><p class="small muted">${cnt("proof")} com comprovativo</p></div>
+    <div class="card"><span class="eyebrow">Por pagar</span><h2 class="num">${cnt("pending")+cnt("proof")}</h2><p class="small muted">${cnt("proof")} com comprovativo${nDiff?` · ${nDiff} paga${nDiff>1?"s":""} com diferença por acertar`:""}</p></div>
     <div class="card"><span class="eyebrow">Recebido</span><h2 class="num">${eur(sumPaid)}</h2><p class="small muted">${cnt("paid")} reservas pagas</p></div></div>
    <div class="card tbl"><table><thead><tr><th>Ref.</th><th>Cliente</th><th>Hotel / noites</th><th>Método</th><th class="r">Esperado</th><th class="r">Recebido</th><th>Estado</th><th>Ações</th></tr></thead><tbody>
    ${bs.map(b=>{const h=hotel(b.hotel);const diff=b.total-b.received;return `<tr>
@@ -664,15 +684,16 @@ function aBookings(){
     <td>${esc(h?h.name:b.hotel)}<br><span class="small muted num">${b.nights.map(d=>fmtD(d,{day:"numeric"})).join(", ")} mai · ${b.rooms}× ${b.occ==="double"?"duplo":"indiv."}</span></td>
     <td>${b.method==="card"?"Cartão":"Transferência"}${b.proof?`<br><button class="btn ghost sm" data-proofdl="${esc(b.proofPath||"")}">Ver comprovativo</button>`:""}</td>
     <td class="r num">${eur(b.total)}</td>
-    <td class="r num">${eur(b.received)}${b.received>0&&diff>0.009?`<br><span class="small" style="color:var(--bad)">falta ${eur(diff)}</span>`:""}</td>
+    <td class="r num">${eur(b.received)}${b.received>0&&diff>0.009?`<br><span class="small" style="color:var(--bad)">falta ${eur(diff)}</span>`:""}${b.status!=="cancelled"&&diff<-0.009?`<br><span class="small" style="color:var(--bad)">a devolver ${eur(-diff)}</span>`:""}</td>
     <td>${ptPill(b.status)}</td>
     <td><div class="row" style="gap:6px">
      ${b.status==="request"?`<button class="btn sm" data-act="confirmreq" data-ref="${b.ref}">Hotel confirmou</button>`:""}
      ${b.status==="pending"||b.status==="proof"?`<button class="btn ghost sm" data-act="markpaid" data-ref="${b.ref}">Marcar pago</button>`:""}
-     ${b.status!=="cancelled"&&h&&h.allowDouble?`<button class="btn ghost sm" data-act="occ" data-ref="${b.ref}" title="Muda a ocupação e recalcula o preço">${b.occ==="double"?"Passar a individual":"Passar a duplo"}</button>`:""}
-     ${b.status!=="cancelled"?`<button class="btn ghost sm" data-act="cancel" data-ref="${b.ref}">Cancelar</button>`:""}</div></td></tr>`}).join("")}
+     ${b.status==="paid"&&Math.abs(diff)>0.009?`<button class="btn sm" data-act="settle" data-ref="${b.ref}">${diff>0?"Diferença recebida":"Diferença devolvida"}</button>`:""}
+     ${b.status!=="cancelled"&&h&&(h.allowDouble||b.occ==="double")?`<button class="btn ghost sm" data-act="occ" data-ref="${b.ref}">${b.occ==="double"?"Passar a individual":"Passar a duplo"}</button>`:""}
+     ${b.status!=="cancelled"?`<button class="btn ghost sm" data-act="cancel" data-ref="${b.ref}">Cancelar</button>`:""}</div></td></tr>${occEdit&&occEdit.ref===b.ref&&h?occPanel(b):""}`}).join("")}
    </tbody></table></div>
-   <p class="small muted">"Hotel confirmou" passa um pedido a "Aguarda pagamento" e (no site real) envia ao cliente o email com os dados de pagamento. A fatura é emitida por vocês no vosso programa de faturação.</p>`}
+   <p class="small muted">"Hotel confirmou" passa um pedido a "Aguarda pagamento" e (no site real) envia ao cliente o email com os dados de pagamento. A fatura é emitida por vocês no vosso programa de faturação. "Passar a duplo" ou "Passar a individual" mostra o novo preço antes de confirmar; numa reserva já paga, a diferença fica assinalada até carregar em "Diferença recebida" ou "Diferença devolvida".</p>`}
 function aImport(){return `<div class="grid2" style="align-items:start"><div class="card stack">
   <h3>Importar extrato bancário</h3>
   <p class="small muted">Carregue o extrato de movimentos da Caixadirecta: <b>Excel</b> (recomendado), <b>PDF</b> ou CSV. São lidos só os movimentos a crédito. Como o extrato da Caixa mostra apenas "TRF nome" e o valor, o sistema sugere a reserva quando o <b>valor</b> e o <b>nome</b> coincidem (ou quando aparece a referência <span class="mono">JN27-XXXX</span>). Confirme com o visto antes de aplicar. Só aqui uma reserva passa a <b>Pago</b>. O ficheiro não é guardado.</p>
@@ -724,7 +745,7 @@ async function readStatementFile(file){
     const text=rows.map(r=>r.join(";")).join("\n");return {text,rows:parseStatementRows(rows)||parseStatementText(text)}}
   const buf=await file.arrayBuffer();let text=new TextDecoder("utf-8").decode(buf);if(text.includes("\uFFFD"))text=new TextDecoder("windows-1252").decode(buf);return {text,rows:parseStatementText(text)}}
 let csvResult=[];
-function openForMatch(){return S.bookings.filter(b=>b.method==="transfer"&&["pending","proof","request"].includes(b.status))}
+function openForMatch(){return S.bookings.filter(b=>(b.method==="transfer"&&["pending","proof","request"].includes(b.status))||(b.status==="paid"&&b.total-b.received>0.009))}
 function nameHit(b,desc){const d=" "+normTxt(desc)+" ";const toks=normTxt(b.guest.fname+" "+b.guest.lname).split(" ").filter(t=>t.length>=3);return toks.filter(t=>d.includes(" "+t+" ")||d.includes(" "+t)).length}
 function analyseCsv(text,rows){
   rows=rows||parseStatementText(text);
@@ -750,11 +771,11 @@ function analyseCsv(text,rows){
    <button class="btn" id="csv-apply">Aplicar movimentos marcados</button>
    <p class="small muted">Se o valor recebido for inferior ao total (ex.: despesas bancárias descontadas), a reserva fica pendente e o painel mostra quanto falta.</p>`}
 function applyCsv(){const touched=[];let paid=0;
-  csvResult.forEach(o=>{if(!o.on||!o.ref)return;const b=S.bookings.find(x=>x.ref===o.ref);if(!b||b.status==="paid"||b.status==="cancelled")return;
+  csvResult.forEach(o=>{if(!o.on||!o.ref)return;const b=S.bookings.find(x=>x.ref===o.ref);if(!b||b.status==="cancelled"||(b.status==="paid"&&b.total-b.received<=0.009))return;
     b.received=Math.round((b.received+o.amt)*100)/100;b.log=(b.log||[]).concat([{at:new Date().toISOString(),event:"bank",amount:o.amt,desc:o.desc,date:o.date}]);
-    if(b.received+0.009>=b.total){b.status="paid";paid++}touched.push({b,o})});
+    if(b.received+0.009>=b.total){if(b.status!=="paid")paid++;b.status="paid"}touched.push({b,o})});
   csvResult=[];return {touched,paid}}
-function sampleCsv(){const open=openForMatch();
+function sampleCsv(){const open=openForMatch().filter(b=>b.status!=="paid");
   const rows=["Data mov.;Data-valor;Descrição;Montante;Saldo contabilístico após movimento"];
   open.slice(0,3).forEach((b,i)=>rows.push(`0${2+i}-12-2026;0${2+i}-12-2026;TRF ${(b.guest.fname+" "+b.guest.lname).toUpperCase().slice(0,20)};${(i===1?b.total-15:b.total).toFixed(2).replace(".",",")};10.000,00`));
   rows.push("05-12-2026;05-12-2026;TFI OUTRA EMPRESA LDA;75,00;10.075,00","05-12-2026;05-12-2026;PAG SERVICOS;-54,20;10.020,80");return rows.join("\n")}
@@ -900,15 +921,16 @@ document.addEventListener("click",e=>{
   if(el.dataset.tab){adminTab=el.dataset.tab;render();return}
   if(el.dataset.act){const b=S.bookings.find(x=>x.ref===el.dataset.ref);if(!b)return;
     if(el.dataset.act==="confirmreq"){b.status="pending";toast("Pedido confirmado. Envie ao cliente os dados de pagamento.")}
-    if(el.dataset.act==="occ"){const h=hotel(b.hotel),s=S.settings,to=b.occ==="double"?"single":"double",n=b.nights.length;
-      const eb=(h.extraBed||[]).find(x=>x.id===b.extra);const fee=s.changeFee&&confirm("Cobrar a taxa de alteração de "+eur(s.changeFee)+"?")?s.changeFee:0;
-      const list=priceOf(h,to)*n*b.rooms+(eb?eb.price*n*b.rooms:0);const tot=(b.method==="transfer"?Math.round(list*(100-s.discount))/100:list)+fee;
-      b.log=(b.log||[]).concat([{at:new Date().toISOString(),event:"occ",from:b.occ,to,oldTotal:b.total,newTotal:tot,fee}]);
-      b.occ=to;b.listTotal=list+fee;b.total=tot;if(b.status==="paid"&&b.received<tot-0.009)b.status="pending";
-      toast((to==="double"?"Passou a duplo":"Passou a individual")+". Novo total "+eur(tot)+(b.received>tot+0.009?" (a devolver "+eur(b.received-tot)+")":b.received>0&&b.received<tot-0.009?" (falta "+eur(tot-b.received)+")":"")+".")}
+    if(el.dataset.act==="occ"){occEdit=occEdit&&occEdit.ref===b.ref?null:{ref:b.ref,fee:false,guest2:""};render();return}
+    if(el.dataset.act==="occ-no"){occEdit=null;render();return}
+    if(el.dataset.act==="occ-ok"){if(!occEdit||occEdit.ref!==b.ref)return;const q=occQuote(b,occEdit.fee),g2=(document.getElementById("occ-g2")?.value||"").trim();el.disabled=true;
+      sb.rpc("admin_set_occupancy",{p_ref:b.ref,p_occ:q.to,p_fee:!!occEdit.fee,p_guest2:g2||null,p_expect:q.total}).then(r=>{
+        if(r.error){el.disabled=false;toast(/price_changed/.test(r.error.message)?"Os preços mudaram entretanto. Atualize a página e repita.":"Não foi possível alterar: "+r.error.message);return}
+        const nb=mapBooking(Array.isArray(r.data)?r.data[0]:r.data);const i=S.bookings.indexOf(b);if(i>=0)S.bookings[i]=nb;occEdit=null;render();toast(occMsg(nb))});return}
+    if(el.dataset.act==="settle"){b.received=b.total;toast("Diferença acertada.")}
     if(el.dataset.act==="markpaid"){b.received=b.total;b.status="paid";toast("Marcada como paga.")}
     if(el.dataset.act==="cancel"){b.status="cancelled";toast("Reserva cancelada. Stock libertado.")}
-    dbUpdBooking(b,el.dataset.act==="occ"?{occ:b.occ,total:b.total,list_total:b.listTotal,log:b.log}:undefined).then(r=>{if(r.error)toast("Erro ao gravar: "+r.error.message)});render();return}
+    dbUpdBooking(b).then(r=>{if(r.error)toast("Erro ao gravar: "+r.error.message)});render();return}
   if(el.dataset.proofdl){sb.storage.from("proofs").createSignedUrl(el.dataset.proofdl,300).then(r=>{if(r.data)window.open(r.data.signedUrl,"_blank")});return}
   switch(el.id){
    case "logout":sb.auth.signOut().then(()=>{adminOn=false;location.hash="home";location.reload()});break;
@@ -931,6 +953,7 @@ document.addEventListener("change",e=>{
   if(id==="f-occ"){cart.occ=e.target.value;render()}
   if(id==="f-rooms"){cart.rooms=+e.target.value;render()}
   if(id==="f-extra"){cart.extra=e.target.value;render()}
+  if(id==="occ-fee"&&occEdit){occEdit.fee=e.target.checked;const g=document.getElementById("occ-g2");if(g)occEdit.guest2=g.value;render()}
   if(id==="proof"&&e.target.files[0]){const b=S.bookings.find(x=>x.ref===lastRef);const f=e.target.files[0];if(f.size>10485760){toast("Max 10 MB");return}
     const path=b.ref+"/"+Date.now()+"-"+f.name.replace(/[^A-Za-z0-9._-]/g,"_");toast(tx("A enviar…","Uploading…","Enviando…","Envoi…"));
     sb.storage.from("proofs").upload(path,f,{contentType:f.type}).then(r=>{if(r.error){toast(r.error.message);return null}return sb.rpc("set_proof",{p_ref:b.ref,p_email:b.guest.email,p_path:path})})
