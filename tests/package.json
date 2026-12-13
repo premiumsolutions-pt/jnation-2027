@@ -1,0 +1,9 @@
+{
+  "name": "jnation-2027-tests",
+  "private": true,
+  "description": "Local tests for the booking site (not part of the published site)",
+  "dependencies": {
+    "@supabase/supabase-js": "2.45.4",
+    "pg": "^8.11.0"
+  }
+}
