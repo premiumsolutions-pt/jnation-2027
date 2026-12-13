@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JNation 2027 · Getting to Convento São Francisco</title>
+<meta name="robots" content="noindex,nofollow">
+<style>#jgate{position:fixed;inset:0;z-index:2147483647;background:#fff;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif}#jgate form{display:flex;flex-direction:column;gap:12px;width:min(320px,90vw);text-align:center}#jgate h1{font:700 22px 'Plus Jakarta Sans',Inter,sans-serif;margin:0}#jgate p{margin:0;color:#555;font-size:14px}#jgate input{padding:12px 14px;border:1px solid #ccc;border-radius:10px;font-size:16px}#jgate button{padding:12px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600;font-size:15px;cursor:pointer}#jgate .err{color:#c62828;min-height:1em}html.jg-ok #jgate{display:none}</style>
+<script>(function(){var H="5ef68465886fa04d3e0bbe86b59d964dd98e5775e95717df978d8bedee6ff16c";try{if(localStorage.getItem("jn27-gate")===H)document.documentElement.classList.add("jg-ok")}catch(e){}
+document.addEventListener("DOMContentLoaded",function(){var f=document.getElementById("jgate-f");if(!f)return;f.addEventListener("submit",async function(ev){ev.preventDefault();var v=document.getElementById("jgate-p").value.trim().toLowerCase();var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));var h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");if(h===H){try{localStorage.setItem("jn27-gate",H)}catch(e){}document.documentElement.classList.add("jg-ok")}else{document.getElementById("jgate-e").textContent="Password incorreta / Wrong password"}})})})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--night:#0f1b2d;--gold:#a8834a;--gold2:#d4b27a;--ink:#14202f;--muted:#5d6673;--line:#e6e0d4;--soft:#f6f2ea;--bus:#1f6f8b;--bg:#faf8f4}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+a{color:var(--gold)}
+.bar{position:sticky;top:0;z-index:1000;background:var(--night);color:#f6f1e7;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 18px}
+.bar .t{font:600 20px "Cormorant Garamond",Georgia,serif;letter-spacing:.02em}
+.bar .t b{color:#e74c3c;font-family:Inter,sans-serif;font-weight:800;font-size:15px;letter-spacing:.04em}
+.bar .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar select,.bar button{font:600 12px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;border-radius:2px;padding:8px 12px;border:1px solid #2a3a52;background:#13233a;color:#f6f1e7;cursor:pointer}
+.bar button.on{background:var(--gold);border-color:var(--gold)}
+.bar button.dl{background:var(--gold);border-color:var(--gold)}
+.bar button.dl2{background:transparent;border-color:var(--gold2)}
+.hint{max-width:794px;margin:14px auto 0;padding:0 18px;color:var(--muted);font-size:13px}
+.sheet{width:794px;max-width:100%;margin:22px auto;background:#fff;box-shadow:0 2px 18px rgba(15,27,45,.08);padding:34px 38px 26px;position:relative}
+.sheet+.sheet{margin-top:34px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--gold);padding-bottom:12px;gap:16px}
+.eyebrow{font:600 10.5px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+h1{font:600 34px/1.05 "Cormorant Garamond",Georgia,serif;margin:4px 0 2px}
+h1 .to{color:var(--gold);font-style:italic}
+.addr{color:var(--muted);font-size:12.5px}
+.ev{text-align:right;font-size:12px;color:var(--muted);white-space:nowrap}
+.ev b{display:block;font:600 16px "Cormorant Garamond",serif;color:var(--ink)}
+.jn{color:#e74c3c;font-weight:800;font-family:Inter,sans-serif;letter-spacing:.02em}
+.map{height:360px;margin:16px 0 10px;border:1px solid var(--line);background:#eef0ee}
+.map .leaflet-tile-pane{filter:grayscale(.85) sepia(.12) brightness(1.04) contrast(.92)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted);margin-bottom:14px}
+.legend i{display:inline-block;vertical-align:middle;margin-right:6px}
+.lw{width:26px;height:0;border-top:5px solid var(--gold)}
+.lc{width:26px;height:0;border-top:4px dashed var(--night)}
+.lb{width:12px;height:12px;border-radius:50%;background:var(--bus);border:2px solid #fff;box-shadow:0 0 0 1px var(--bus)}
+.lh{width:12px;height:12px;border-radius:50%;background:var(--night)}
+.lv{width:12px;height:12px;background:var(--gold);transform:rotate(45deg)}
+.cols{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:18px}
+.col{border-top:1px solid var(--line);padding-top:10px}
+.col h3{font:600 21px "Cormorant Garamond",serif;margin:0 0 2px;display:flex;align-items:center;gap:8px}
+.col h3 svg{flex:none}
+.big{font:600 26px "Cormorant Garamond",serif;line-height:1.1}
+.big small{font:500 12px Inter,sans-serif;color:var(--muted);margin-left:6px}
+.col p,.col li{font-size:12.5px;margin:6px 0}
+.col ol{padding-left:18px;margin:6px 0}
+.tag{display:inline-block;background:var(--bus);color:#fff;font:700 11.5px Inter,sans-serif;padding:1px 7px;border-radius:3px;margin-right:2px}
+.muted{color:var(--muted)}
+.qrs{display:flex;gap:16px;align-items:flex-start;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.qr{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--muted);flex:1}
+.qr svg{width:74px;height:74px;flex:none}
+.qr b{display:block;color:var(--ink);font-size:12px}
+.foot{margin-top:12px;font-size:10px;color:var(--muted);display:flex;justify-content:space-between;gap:12px}
+.hm{width:26px;height:26px;border-radius:50%;background:var(--night);color:#fff;font:700 12px Inter;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.vm{width:24px;height:24px;background:var(--gold);transform:rotate(45deg);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.bm{width:16px;height:16px;border-radius:50%;background:var(--bus);border:3px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.lbl{background:rgba(255,255,255,.92);border:0;box-shadow:0 1px 3px rgba(0,0,0,.25);font:600 11.5px Inter,sans-serif;color:var(--ink);padding:3px 7px;border-radius:2px}
+.lbl.v{background:var(--night);color:#f6f1e7}
+.lbl.b{color:var(--bus)}
+.lbl:before{display:none}
+@media screen and (max-width:820px){.sheet{padding:22px 16px}.cols{grid-template-columns:1fr}.map{height:340px}.head{flex-direction:column;align-items:flex-start}.ev{text-align:left}}
+@page{size:A4 portrait;margin:10mm}
+@media print{
+ html,body{background:#fff}
+ .bar,.hint{display:none!important}
+ .sheet{box-shadow:none;margin:0;padding:0;width:auto;page-break-after:always;break-after:page}
+ .sheet:last-of-type{page-break-after:auto;break-after:auto}
+ body[data-print]:not([data-print="all"]) .sheet{display:none}
+ body[data-print="aeminium"] .sheet[data-h="aeminium"],body[data-print="dluis"] .sheet[data-h="dluis"],body[data-print="vilagale"] .sheet[data-h="vilagale"],body[data-print="tivoli"] .sheet[data-h="tivoli"]{display:block}
+ .map{height:360px;margin:12px 0 8px}
+ .cols{grid-template-columns:1fr 1fr 1.7fr;gap:16px}
+ .col p,.col li{font-size:11.3px;margin:4px 0}
+ .qrs{margin-top:10px;padding-top:8px}
+ .qr svg{width:62px;height:62px}
+ h1{font-size:30px}
+ .leaflet-control-zoom{display:none}
+}
+</style>
+</head>
+<body>
+<div id="jgate"><form id="jgate-f"><h1>Jnation 2027 Stays</h1><p>Site em preparação · Coming soon</p><input id="jgate-p" type="password" placeholder="Password" autocomplete="current-password" autofocus><button type="submit">Entrar / Enter</button><div class="err" id="jgate-e"></div></form></div>
+<div class="bar">
+ <div class="t"><b>JNATION</b> 2027 · <span id="barT">Getting to the venue</span></div>
+ <div class="ctl">
+  <select id="selH" aria-label="Hotel"></select>
+  <span id="langs"></span>
+  <button class="dl" id="dlOne">PDF</button>
+  <button class="dl2" id="dlAll">PDF</button>
+ </div>
+</div>
+<p class="hint" id="hint"></p>
+<main id="app"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+/* Data: walking routes come from the booking site (OSRM foot profile, OpenStreetMap).
+   Bus information: SMTUC official timetables (GTFS) as published in December 2026 (winter timetable). */
+const VENUE={name:"Convento São Francisco",lat:40.2037267,lng:-8.4359495,address:"Av. da Guarda Inglesa 1A, 3040-193 Coimbra"};
+const HOTELS={"aeminium":{"name":"Hotel Coimbra Aeminium","address":"Alameda Armando Gonçalves 20, 3000-059 Coimbra","lat":40.2158701,"lng":-8.4138321,"walk":{"km":3.1,"min":42},"car":{"km":5.6,"min":12},"route":[[-8.413642,40.215862],[-8.413554,40.215388],[-8.413987,40.215589],[-8.414529,40.215065],[-8.414608,40.214597],[-8.416461,40.214625],[-8.416805,40.214401],[-8.417857,40.214416],[-8.418131,40.214189],[-8.419537,40.212677],[-8.419958,40.212762],[-8.420135,40.212409],[-8.421692,40.211915],[-8.422892,40.212282],[-8.425011,40.212427],[-8.425631,40.212226],[-8.427511,40.21182],[-8.429171,40.211543],[-8.429116,40.210795],[-8.429048,40.209438],[-8.429063,40.208798],[-8.429298,40.207104],[-8.429938,40.206757],[-8.431226,40.205364],[-8.431667,40.205007],[-8.432356,40.204398],[-8.432995,40.20394],[-8.433745,40.203363],[-8.434475,40.20323],[-8.435242,40.203108],[-8.435773,40.202991],[-8.435901,40.203731]],"routeNote":{"en":"Downhill through the Baixa, across Santa Clara bridge.","pt":"A descer pela Baixa, atravessando a Ponte de Santa Clara.","es":"Cuesta abajo por la Baixa, cruzando el puente de Santa Clara.","fr":"En descente par la Baixa, en traversant le pont de Santa Clara."}},"dluis":{"name":"Hotel D. Luís","address":"Quinta da Várzea, Santa Clara, 3040-091 Coimbra","lat":40.1900984,"lng":-8.4310946,"walk":{"km":1.8,"min":24},"car":{"km":2.2,"min":5},"route":[[-8.4310946,40.1900984],[-8.432825,40.189959],[-8.433298,40.190503],[-8.434348,40.191478],[-8.434927,40.192219],[-8.435332,40.192799],[-8.435938,40.193195],[-8.436538,40.193379],[-8.43675,40.193742],[-8.436588,40.194223],[-8.43618,40.194878],[-8.436199,40.195321],[-8.436541,40.195726],[-8.436959,40.196193],[-8.436894,40.196522],[-8.436476,40.196962],[-8.436399,40.19714],[-8.436668,40.197448],[-8.436673,40.198106],[-8.436297,40.198784],[-8.435935,40.199662],[-8.43596,40.200282],[-8.435882,40.200878],[-8.435738,40.201623],[-8.435643,40.202169],[-8.435952,40.202363],[-8.435773,40.202991],[-8.435901,40.203731]],"routeNote":{"en":"Downhill to the venue; the way back is uphill (about 60 m climb).","pt":"A descer até ao Convento; o regresso é a subir (cerca de 60 m de desnível).","es":"Cuesta abajo hasta el Convento; la vuelta es cuesta arriba (unos 60 m de desnivel).","fr":"En descente jusqu'au lieu de l'événement ; le retour est en montée (environ 60 m de dénivelé)."}},"vilagale":{"name":"Hotel Vila Galé Coimbra","address":"Rua Abel Dias Urbano 20, 3000-001 Coimbra","lat":40.2138023,"lng":-8.4360432,"walk":{"km":1.8,"min":25},"car":{"km":3.2,"min":8},"route":[[-8.4360432,40.2138023],[-8.435791,40.213523],[-8.436437,40.213159],[-8.43385,40.210096],[-8.431333,40.207728],[-8.429878,40.206851],[-8.431479,40.205118],[-8.432995,40.20394],[-8.432835,40.203752],[-8.434441,40.203167],[-8.435242,40.203108],[-8.435417,40.20322],[-8.435773,40.202991],[-8.435901,40.203731]],"routeNote":{"en":"Flat walk along the river and across Santa Clara bridge.","pt":"Percurso plano ao longo do rio, atravessando a Ponte de Santa Clara.","es":"Paseo llano junto al río, cruzando el puente de Santa Clara.","fr":"Promenade à plat le long du fleuve, en traversant le pont de Santa Clara."}},"tivoli":{"name":"Tivoli Coimbra","address":"Rua João Machado 4, 3000-226 Coimbra","lat":40.2142863,"lng":-8.433395,"walk":{"km":2.1,"min":28},"car":{"km":3.2,"min":8},"route":[[-8.433395,40.2142863],[-8.433535,40.214351],[-8.433431,40.214525],[-8.433113,40.214343],[-8.433735,40.213809],[-8.433646,40.213692],[-8.433879,40.213584],[-8.433809,40.213457],[-8.435884,40.212565],[-8.433054,40.209244],[-8.431333,40.207728],[-8.429878,40.206851],[-8.431479,40.205118],[-8.432995,40.20394],[-8.432835,40.203752],[-8.434441,40.203167],[-8.435242,40.203108],[-8.435417,40.20322],[-8.435773,40.202991],[-8.435901,40.203731]],"routeNote":{"en":"Down to the river, then along it and across Santa Clara bridge.","pt":"Desce até ao rio, segue ao longo dele e atravessa a Ponte de Santa Clara.","es":"Baja hasta el río, sigue junto a él y cruza el puente de Santa Clara.","fr":"Descente jusqu'au fleuve, puis le long de celui-ci et traversée du pont de Santa Clara."}}};
+const ORDER=["aeminium","dluis","vilagale","tivoli"];
+const STOP={
+ conv:{name:"Convento de São Francisco",lat:40.20426,lng:-8.43574},
+ mscv:{name:"Mosteiro de Santa Clara-a-Velha",lat:40.20361,lng:-8.43336},
+ armg:{name:"Armando Gonçalves",lat:40.21506,lng:-8.41355},
+ bcg:{name:"B.C.G.",lat:40.21471,lng:-8.41155},
+ fmag:{name:"Fernão Magalhães",lat:40.21232,lng:-8.43310},
+ arn:{name:"Arnado",lat:40.21287,lng:-8.43170}
+};
+const LANGS=["en","pt","es","fr"];
+const qs=new URLSearchParams(location.search);
+let lang=LANGS.includes(qs.get("lang"))?qs.get("lang"):((navigator.language||"en").slice(0,2)==="pt"?"pt":"en");
+let sel=ORDER.includes(qs.get("h"))?qs.get("h"):ORDER[0];
+const tr=(en,pt,es,fr)=>({en,pt,es,fr}[lang]||en);
+const Lo=o=>o?(o[lang]||o.en||""):"";
+const num=v=>v.toLocaleString({en:"en-GB",pt:"pt-PT",es:"es-ES",fr:"fr-FR"}[lang]);
+const tag=s=>`<span class="tag">${s}</span>`;
+const gm=(h,mode)=>`https://www.google.com/maps/dir/?api=1&origin=${h.lat},${h.lng}&destination=${VENUE.lat},${VENUE.lng}&travelmode=${mode}`;
+
+/* Bus itineraries per hotel */
+function bus(id){
+ const S=STOP;
+ const fare=tr("Ticket: €2.00 bought on board from the driver (single trip, pay in cash). Cheaper pre-paid tickets on the Move-C card at SMTUC sales points.",
+  "Bilhete: 2,00 € comprado ao motorista (uma viagem, pagamento em numerário). Bilhetes pré-comprados mais baratos no cartão Move-C, nos postos de venda SMTUC.",
+  "Billete: 2,00 € comprado al conductor (un viaje, pago en efectivo). Billetes prepago más baratos con la tarjeta Move-C en los puntos de venta SMTUC.",
+  "Billet : 2,00 € acheté au chauffeur (un trajet, paiement en espèces). Billets prépayés moins chers sur la carte Move-C aux points de vente SMTUC.");
+ const l6=tr(`${tag("6")} towards <i>Cimo de Fala</i>: about every 25 min, 07:00–20:00 (weekdays). Evenings: ${tag("6F")} towards <i>Fala</i>, about every 45 min until about midnight.`,
+  `${tag("6")} sentido <i>Cimo de Fala</i>: cerca de 25 em 25 min, 07h00–20h00 (dias úteis). À noite: ${tag("6F")} sentido <i>Fala</i>, cerca de 45 em 45 min até cerca da meia-noite.`,
+  `${tag("6")} dirección <i>Cimo de Fala</i>: cada 25 min aprox., 07:00–20:00 (laborables). Por la noche: ${tag("6F")} dirección <i>Fala</i>, cada 45 min aprox. hasta medianoche.`,
+  `${tag("6")} direction <i>Cimo de Fala</i> : environ toutes les 25 min, 07h00–20h00 (jours ouvrés). Le soir : ${tag("6F")} direction <i>Fala</i>, environ toutes les 45 min jusque vers minuit.`);
+ const back=(off,walkMin)=>tr(`Way back: board at <b>${S.mscv.name}</b> (3 min walk from the venue), ${tag("6")} / ${tag("6F")} towards <i>H.U.C.</i>, get off at <b>${off}</b> (${walkMin} min walk to the hotel).`,
+  `Regresso: apanhar em <b>${S.mscv.name}</b> (3 min a pé do Convento), ${tag("6")} / ${tag("6F")} sentido <i>H.U.C.</i>, sair em <b>${off}</b> (${walkMin} min a pé até ao hotel).`,
+  `Vuelta: subir en <b>${S.mscv.name}</b> (3 min a pie del Convento), ${tag("6")} / ${tag("6F")} dirección <i>H.U.C.</i>, bajar en <b>${off}</b> (${walkMin} min a pie hasta el hotel).`,
+  `Retour : monter à <b>${S.mscv.name}</b> (3 min à pied du lieu), ${tag("6")} / ${tag("6F")} direction <i>H.U.C.</i>, descendre à <b>${off}</b> (${walkMin} min à pied jusqu'à l'hôtel).`);
+ const arrive=tr(`Get off at <b>${S.conv.name}</b>, right at the venue.`,`Sair em <b>${S.conv.name}</b>, à porta do Convento.`,`Bajar en <b>${S.conv.name}</b>, en la puerta del Convento.`,`Descendre à <b>${S.conv.name}</b>, devant le lieu de l'événement.`);
+ if(id==="aeminium") return {total:tr("about 25 min","cerca de 25 min","unos 25 min","environ 25 min"),stops:[S.armg,S.conv,S.mscv,S.bcg],html:`<ol>
+  <li>${tr(`Walk 1 min to the stop <b>${S.armg.name}</b> (same avenue as the hotel).`,`Caminhar 1 min até à paragem <b>${S.armg.name}</b> (na mesma alameda do hotel).`,`Caminar 1 min hasta la parada <b>${S.armg.name}</b> (en la misma avenida del hotel).`,`Marcher 1 min jusqu'à l'arrêt <b>${S.armg.name}</b> (sur la même avenue que l'hôtel).`)}</li>
+  <li>${l6} ${tr("Ride: about 21 min.","Viagem: cerca de 21 min.","Trayecto: unos 21 min.","Trajet : environ 21 min.")}</li>
+  <li>${arrive}</li></ol><p>${back(S.bcg.name,3)}</p><p class="muted">${fare}</p>`};
+ if(id==="vilagale"||id==="tivoli"){const w=id==="tivoli"?3:5;return {total:tr("about 15 min","cerca de 15 min","unos 15 min","environ 15 min"),stops:[S.fmag,S.conv,S.mscv,S.arn],html:`<ol>
+  <li>${tr(`Walk ${w} min to the stop <b>${S.fmag.name}</b> (Av. Fernão de Magalhães).`,`Caminhar ${w} min até à paragem <b>${S.fmag.name}</b> (Av. Fernão de Magalhães).`,`Caminar ${w} min hasta la parada <b>${S.fmag.name}</b> (Av. Fernão de Magalhães).`,`Marcher ${w} min jusqu'à l'arrêt <b>${S.fmag.name}</b> (Av. Fernão de Magalhães).`)}</li>
+  <li>${l6} ${tr(`Also ${tag("31")} towards <i>Cruz dos Morouços</i> (a few trips a day). Ride: about 6 min.`,`Também ${tag("31")} sentido <i>Cruz dos Morouços</i> (poucas viagens por dia). Viagem: cerca de 6 min.`,`También ${tag("31")} dirección <i>Cruz dos Morouços</i> (pocos viajes al día). Trayecto: unos 6 min.`,`Aussi ${tag("31")} direction <i>Cruz dos Morouços</i> (quelques trajets par jour). Trajet : environ 6 min.`)}</li>
+  <li>${arrive}</li></ol><p>${back(S.arn.name,id==="tivoli"?3:5)}</p><p class="muted">${tr("Walking is almost as quick and needs no ticket.","A pé demora quase o mesmo e não precisa de bilhete.","A pie se tarda casi lo mismo y no hace falta billete.","À pied, c'est presque aussi rapide et sans billet.")} ${fare}</p>`};}
+ if(id==="dluis") return {total:"—",stops:[],html:`<p>${tr("There is no practical direct bus from the hotel: the nearest SMTUC stops are more than 1 km away, uphill.","Não há autocarro direto prático a partir do hotel: as paragens SMTUC mais próximas ficam a mais de 1 km, a subir.","No hay autobús directo práctico desde el hotel: las paradas SMTUC más cercanas están a más de 1 km, cuesta arriba.","Il n'y a pas de bus direct pratique depuis l'hôtel : les arrêts SMTUC les plus proches sont à plus de 1 km, en montée.")}</p>
+  <ol><li>${tr("To the venue: walk (24 min, all downhill).","Para o Convento: a pé (24 min, sempre a descer).","Hacia el Convento: a pie (24 min, todo cuesta abajo).","Vers le lieu : à pied (24 min, tout en descente).")}</li>
+  <li>${tr("Way back: taxi (about 5 min). Ask the hotel reception to call one, or whether the hotel's shuttle to the city centre is available.","Regresso: táxi (cerca de 5 min). Peça à receção do hotel para chamar um, ou pergunte se o transporte do hotel para o centro está disponível.","Vuelta: taxi (unos 5 min). Pida a la recepción del hotel que llame uno, o pregunte si el traslado del hotel al centro está disponible.","Retour : taxi (environ 5 min). Demandez à la réception d'en appeler un, ou si la navette de l'hôtel vers le centre est disponible.")}</li></ol>
+  <p class="muted">${tr("Taxis also wait at the Largo da Portagem rank, across Santa Clara bridge (10 min walk from the venue).","Há também praça de táxis no Largo da Portagem, do outro lado da Ponte de Santa Clara (10 min a pé do Convento).","También hay parada de taxis en el Largo da Portagem, al otro lado del puente de Santa Clara (10 min a pie del Convento).","Station de taxis aussi au Largo da Portagem, de l'autre côté du pont de Santa Clara (10 min à pied du lieu).")}</p>`};
+ return {total:"—",stops:[],html:""};
+}
+
+const ICON={
+ walk:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a8834a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M10 22l2-7 3 3v6M8 12l2-4 4 1 3 4M10 8l-2 5"/></svg>`,
+ car:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f1b2d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M3 13l2-6h14l2 6v4H3z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>`,
+ bus:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f6f8b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="15" rx="2"/><path d="M4 11h16M8 21v-3M16 21v-3"/><circle cx="8" cy="15" r=".5"/><circle cx="16" cy="15" r=".5"/></svg>`
+};
+function qrSvg(text){try{const q=qrcode(0,"M");q.addData(text);q.make();return q.createSvgTag({cellSize:3,margin:0,scalable:true})}catch(e){return ""}}
+
+function sheet(id){
+ const h=HOTELS[id],b=bus(id);
+ const parking=tr("Parking: underground car park at the venue (542 spaces, open 07:00–24:00), free at the time of writing; the city plans to start charging.",
+  "Estacionamento: parque subterrâneo no Convento (542 lugares, aberto 07h00–24h00), gratuito à data; a Câmara prevê vir a cobrar.",
+  "Aparcamiento: parking subterráneo en el Convento (542 plazas, abierto 07:00–24:00), gratuito por ahora; el Ayuntamiento prevé cobrarlo.",
+  "Stationnement : parking souterrain sur place (542 places, ouvert 07h00–24h00), gratuit à ce jour ; la ville prévoit de le rendre payant.");
+ return `<section class="sheet" data-h="${id}">
+  <div class="head"><div><span class="eyebrow">${tr("Getting to the venue","Como chegar ao local do evento","Cómo llegar al evento","Se rendre sur le lieu")}</span>
+   <h1>${h.name} <span class="to">→</span> ${VENUE.name}</h1>
+   <div class="addr">${h.address} &nbsp;→&nbsp; ${VENUE.address}</div></div>
+   <div class="ev"><span class="jn">JNATION</span> 2027<b>${tr("25–26 May 2027","25–26 maio 2027","25–26 mayo 2027","25–26 mai 2027")}</b>Coimbra</div></div>
+  <div class="map" id="map-${id}"></div>
+  <div class="legend"><span><i class="lw"></i>${tr("On foot","A pé","A pie","À pied")}</span><span><i class="lc"></i>${tr("By car","De carro","En coche","En voiture")}</span>${b.stops.length?`<span><i class="lb"></i>${tr("Bus stop (SMTUC)","Paragem de autocarro (SMTUC)","Parada de autobús (SMTUC)","Arrêt de bus (SMTUC)")}</span>`:""}<span><i class="lh"></i>${tr("Hotel","Hotel","Hotel","Hôtel")}</span><span><i class="lv"></i>${VENUE.name}</span></div>
+  <div class="cols">
+   <div class="col"><h3>${ICON.walk}${tr("On foot","A pé","A pie","À pied")}</h3><div class="big">${h.walk.min} min<small>${num(h.walk.km)} km</small></div><p>${Lo(h.routeNote)}</p></div>
+   <div class="col"><h3>${ICON.car}${tr("By car / taxi","De carro / táxi","En coche / taxi","Voiture / taxi")}</h3><div class="big">${h.car.min} min<small>${num(h.car.km)} km</small></div><p>${parking}</p></div>
+   <div class="col"><h3>${ICON.bus}${tr("By bus (SMTUC)","De autocarro (SMTUC)","En autobús (SMTUC)","En bus (SMTUC)")}</h3>${b.total!=="—"?`<div class="big">${b.total}<small>${tr("door to door","porta a porta","puerta a puerta","porte à porte")}</small></div>`:""}${b.html}</div>
+  </div>
+  <div class="qrs">
+   <div class="qr">${qrSvg(gm(h,"walking"))}<span><b>${tr("Walking directions","Percurso a pé","Ruta a pie","Itinéraire à pied")}</b>Google Maps</span></div>
+   <div class="qr">${qrSvg(gm(h,"driving"))}<span><b>${tr("Driving directions","Percurso de carro","Ruta en coche","Itinéraire en voiture")}</b>Google Maps</span></div>
+   <div class="qr">${qrSvg(gm(h,"transit"))}<span><b>${tr("Live bus times","Autocarros em tempo real","Autobuses en tiempo real","Bus en temps réel")}</b>Google Maps</span></div>
+  </div>
+  <div class="foot"><span>${tr("Bus times: SMTUC timetables, December 2026. Please check smtuc.pt or the SMTUC app before travelling.","Horários: SMTUC, dezembro de 2026. Confirme em smtuc.pt ou na app SMTUC antes de viajar.","Horarios: SMTUC, diciembre de 2026. Confírmelos en smtuc.pt o en la app SMTUC antes de viajar.","Horaires : SMTUC, décembre 2026. Vérifiez sur smtuc.pt ou l'app SMTUC avant de partir.")} · ${tr("Map","Mapa","Mapa","Carte")} © OpenStreetMap</span><span>Pangea, Lda · RNAVT 2887</span></div>
+ </section>`}
+
+const maps={};
+function carRoute(h){
+ const key="jn27-car-"+h.lat+","+h.lng;
+ try{const c=JSON.parse(localStorage.getItem(key)||"null");if(c&&c.length>1)return Promise.resolve(c)}catch(e){}
+ const url=`https://routing.openstreetmap.de/routed-car/route/v1/driving/${h.lng},${h.lat};${VENUE.lng},${VENUE.lat}?overview=full&geometries=geojson`;
+ return fetch(url).then(r=>r.json()).then(j=>{const c=j.routes[0].geometry.coordinates;try{localStorage.setItem(key,JSON.stringify(c))}catch(e){}return c}).catch(()=>null);
+}
+function drawMap(id){
+ const h=HOTELS[id],el=document.getElementById("map-"+id);if(!el)return;
+ const m=L_.map(el,{zoomControl:true,scrollWheelZoom:false,attributionControl:true});
+ L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,crossOrigin:true,attribution:"© OpenStreetMap"}).addTo(m);
+ const walk=(h.route||[]).map(p=>[p[1],p[0]]);
+ const pts=[[h.lat,h.lng],[VENUE.lat,VENUE.lng],...walk];
+ const b=bus(id);b.stops.forEach(s=>pts.push([s.lat,s.lng]));
+ const carLayer=L_.layerGroup().addTo(m);
+ if(walk.length){L_.polyline(walk,{color:"#fff",weight:9,opacity:.9}).addTo(m);L_.polyline(walk,{color:"#a8834a",weight:5}).addTo(m)}
+ const hm=L_.marker([h.lat,h.lng],{icon:L_.divIcon({className:"",html:'<div class="hm">H</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(m);
+ const hd=(id==="vilagale"||id==="tivoli")?"top":"right";hm.bindTooltip(h.name,{permanent:true,direction:hd,offset:hd==="top"?[0,-14]:[14,0],className:"lbl"});
+ const vm=L_.marker([VENUE.lat,VENUE.lng],{icon:L_.divIcon({className:"",html:'<div class="vm"></div>',iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:500}).addTo(m);
+ vm.bindTooltip(VENUE.name,{permanent:true,direction:"left",offset:[-14,0],className:"lbl v"});
+ b.stops.forEach((s,i)=>{const mk=L_.marker([s.lat,s.lng],{icon:L_.divIcon({className:"",html:'<div class="bm"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m);
+  const dir={armg:"left",bcg:"bottom",fmag:"left",arn:"right",mscv:"bottom",conv:"top"}[Object.keys(STOP).find(k=>STOP[k]===s)]||"top";
+  const off={left:[-10,0],bottom:[0,10],top:[0,-10],right:[10,0]}[dir];
+  mk.bindTooltip("🚌 "+s.name,{permanent:s!==STOP.conv,direction:dir,offset:off,className:"lbl b"})});
+ const fit=()=>m.fitBounds(L_.latLngBounds(pts),{padding:[38,38]});fit();
+ maps[id]={m,fit,pts};
+ carRoute(h).then(c=>{if(!c)return;const ll=c.map(p=>[p[1],p[0]]);ll.forEach(p=>pts.push(p));
+  L_.polyline(ll,{color:"#fff",weight:7,opacity:.8}).addTo(carLayer);L_.polyline(ll,{color:"#0f1b2d",weight:4,dashArray:"8 8"}).addTo(carLayer);
+  walk.length&&L_.polyline(walk,{color:"#a8834a",weight:5}).addTo(m);fit()});
+}
+const L_=window.L;
+
+function render(){
+ document.documentElement.lang=lang;
+ document.title=`JNation 2027 · ${tr("Getting to","Como chegar ao","Cómo llegar al","Accès au")} ${VENUE.name}`;
+ document.getElementById("barT").textContent=tr("Getting to the venue","Como chegar ao Convento","Cómo llegar al Convento","Accès au lieu");
+ document.getElementById("selH").innerHTML=ORDER.map(id=>`<option value="${id}" ${id===sel?"selected":""}>${HOTELS[id].name}</option>`).join("");
+ document.getElementById("langs").innerHTML=LANGS.map(l=>`<button data-l="${l}" class="${l===lang?"on":""}">${l}</button>`).join(" ");
+ document.getElementById("dlOne").textContent=tr("Download PDF (this hotel)","Descarregar PDF (este hotel)","Descargar PDF (este hotel)","Télécharger le PDF (cet hôtel)");
+ document.getElementById("dlAll").textContent=tr("All hotels","Todos os hotéis","Todos los hoteles","Tous les hôtels");
+ document.getElementById("hint").textContent=tr("To save as PDF, press the button and choose “Save as PDF” as the printer. Maps are interactive on screen.","Para guardar em PDF, carregue no botão e escolha “Guardar como PDF” como impressora. No ecrã, os mapas são interativos.","Para guardar en PDF, pulse el botón y elija “Guardar como PDF” como impresora. En pantalla, los mapas son interactivos.","Pour enregistrer en PDF, cliquez sur le bouton puis choisissez « Enregistrer au format PDF » comme imprimante. À l'écran, les cartes sont interactives.");
+ Object.values(maps).forEach(x=>x.m.remove());for(const k in maps)delete maps[k];
+ document.getElementById("app").innerHTML=ORDER.map(sheet).join("");
+ ORDER.forEach(drawMap);
+}
+function go(id){sel=id;const u=new URL(location);u.searchParams.set("h",id);u.searchParams.set("lang",lang);history.replaceState(null,"",u);const el=document.querySelector(`.sheet[data-h="${id}"]`);el&&el.scrollIntoView({behavior:"smooth",block:"start"})}
+function printIt(which){document.body.dataset.print=which;Object.values(maps).forEach(x=>{x.m.invalidateSize();x.fit()});setTimeout(()=>window.print(),900)}
+window.addEventListener("afterprint",()=>{delete document.body.dataset.print});
+document.addEventListener("click",e=>{const l=e.target.closest("[data-l]");if(l){lang=l.dataset.l;const u=new URL(location);u.searchParams.set("lang",lang);history.replaceState(null,"",u);render();setTimeout(()=>go(sel),300)}});
+document.getElementById("selH").addEventListener("change",e=>go(e.target.value));
+document.getElementById("dlOne").addEventListener("click",()=>printIt(sel));
+document.getElementById("dlAll").addEventListener("click",()=>printIt("all"));
+render();
+if(qs.get("h"))setTimeout(()=>go(sel),400);
+if(qs.get("print"))setTimeout(()=>printIt(qs.get("print")==="all"?"all":sel),2500);
+</script>
+</body>
+</html>

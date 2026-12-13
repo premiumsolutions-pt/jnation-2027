@@ -529,6 +529,7 @@ function hotelCard(h,pick){
     <a href="${gmaps(h,"walking")}" target="_blank" rel="noopener">${t("walkRoute")}</a>
     <a href="${gmaps(h,"driving")}" target="_blank" rel="noopener">${t("driveRoute")}</a>
     <a href="${gmaps(h,"transit")}" target="_blank" rel="noopener">${t("transitRoute")}</a></div>
+   ${["aeminium","dluis","vilagale","tivoli"].includes(h.id)?`<a class="btn ghost sm" href="routes.html?h=${h.id}&lang=${lang}" target="_blank" rel="noopener">${tr("Map & directions (PDF)","Mapa e percursos (PDF)","Mapa y rutas (PDF)","Carte et itinéraires (PDF)")}</a>`:""}
    ${pick?`<button class="btn ${active?"":"ghost"}" data-pick="${h.id}">${active?"✓ "+t("chosen"):t("selHotel")}</button>`:`<a class="btn ghost" href="#book" data-pick="${h.id}">${t("bookNow")}</a>`}
   </article>`}
 function vHotels(){return `<div class="stack"><h1>${t("hotelsLbl")}</h1><div class="grid2">${S.hotels.filter(h=>h.public).sort(byPrice).map(h=>hotelCard(h)).join("")}</div></div>`}
