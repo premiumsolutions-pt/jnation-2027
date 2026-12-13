@@ -69,6 +69,16 @@ http.createServer(async (req, res) => {
         const where = filters(u.searchParams, params);
         await run(req, c => c.query('update public.' + table + ' set ' + sets.join(', ') + where, params)); return send(204);
       }
+      if (req.method === 'POST' && table === 'hotels') {
+        const rows = [].concat(JSON.parse(body));
+        await run(req, async c => { for (const b of rows) await c.query('insert into public.hotels(id, sort, public, data, updated_at) values ($1, $2, $3, $4::jsonb, now()) on conflict (id) do update set sort = excluded.sort, public = excluded.public, data = excluded.data, updated_at = now()', [b.id, b.sort, b.public, JSON.stringify(b.data)]); });
+        return send(201);
+      }
+      if (req.method === 'POST' && table === 'hotel_accounts') {
+        const rows = [].concat(JSON.parse(body));
+        await run(req, async c => { for (const b of rows) await c.query('insert into public.hotel_accounts(hotel_id, data, updated_at) values ($1, $2::jsonb, now()) on conflict (hotel_id) do update set data = excluded.data, updated_at = now()', [b.hotel_id, JSON.stringify(b.data)]); });
+        return send(201);
+      }
       if (req.method === 'POST' && table === 'bank_imports') {
         const b = JSON.parse(body);
         await run(req, c => c.query('insert into public.bank_imports(line, ref, amount, applied) values ($1, $2, $3, $4)', [b.line, b.ref, b.amount, b.applied])); return send(201);

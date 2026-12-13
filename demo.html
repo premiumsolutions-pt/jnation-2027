@@ -372,7 +372,10 @@ function seed(){
 let mem=null;
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-let S=load()||seed();
+function acctPersist(hid,msg){save();toast(msg)}
+// Example hotel accounts for the demo only (made-up NET values, not the real contracts)
+const SEED_ACCOUNTS={aeminium:{net:{single:100,double:110},deposits:[{days:90,pct:20},{days:30,pct:60},{days:7,pct:20}],notes:"Valores de exemplo."},dluis:{net:{single:70,double:80},deposits:[],roomingDue:"2027-03-24",notes:"Valores de exemplo."},vilagale:{net:{single:105,double:120},deposits:[{days:90,pct:25},{days:60,pct:25},{days:30,pct:25},{days:7,pct:25}],notes:"Valores de exemplo."}};
+let S=load()||seed();if(!S.accounts)S.accounts=clone(SEED_ACCOUNTS);
 let lang=(()=>{try{const v=localStorage.getItem("jn27-lang");return ["en","pt","es","fr"].includes(v)?v:"en"}catch(e){return "en"}})();
 const cart={hotel:null,nights:[],occ:"single",rooms:1,extra:"none",guest:{},pay:null,anchor:null};
 let adminOn=false, adminTab="bookings", lastRef=null, occEdit=null;
@@ -610,10 +613,10 @@ function vFaq(){const st=S.settings;return `<div class="stack"><h1>${t("faqT")}<
 function vAdmin(){
   if(!adminOn)return `<div class="stack" style="max-width:420px"><h1>Painel da agência</h1>
    <form class="card stack" id="login"><label for="a-pass">Palavra-passe (demo: <span class="mono">jnation</span>)<input id="a-pass" type="password" autocomplete="current-password"></label><button class="btn">Entrar</button></form></div>`;
-  const tabs=[["bookings","Reservas"],["import","Importar extrato"],["stock","Stock"],["org","Stock organização"],["hotels","Hotéis e preços"],["settings","Definições"]];
-  const body={bookings:aBookings,import:aImport,stock:aStock,org:aOrg,hotels:aHotels,settings:aSettings}[adminTab]();
+  const tabs=[["bookings","Reservas"],["import","Importar extrato"],["stock","Stock"],["org","Stock organização"],["accounts","Conta corrente"],["rooming","Rooming list"],["hotels","Hotéis e preços"],["settings","Definições"]];
+  const body={bookings:aBookings,import:aImport,stock:aStock,org:aOrg,hotels:aHotels,settings:aSettings,accounts:aAccounts,rooming:aRooming}[adminTab]();
   return `<div class="stack"><div class="row between"><h1>Painel da agência</h1><span class="small muted">Pangea, Lda · só em português</span></div>
-   <div class="tabs">${tabs.map(x=>`<button data-tab="${x[0]}" class="${adminTab===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>${body}</div>`}
+   ${adminAlerts()}<div class="tabs">${tabs.map(x=>`<button data-tab="${x[0]}" class="${adminTab===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>${body}</div>`}
 const PT_ST={request:"A pedido",pending:"Aguarda pagamento",proof:"Comprovativo recebido",paid:"Pago",cancelled:"Cancelada"};
 function ptPill(s){const m={request:"warn",pending:"info",proof:"info",paid:"ok",cancelled:"grey"};return `<span class="pill ${m[s]}">${PT_ST[s]}</span>`}
 /* Occupancy change (single <-> double). The price is revised by the difference between the hotel's
@@ -644,8 +647,8 @@ function aBookings(){
     <div class="card"><span class="eyebrow">A pedido</span><h2 class="num">${cnt("request")}</h2><p class="small muted">confirmar com o hotel</p></div>
     <div class="card"><span class="eyebrow">Por pagar</span><h2 class="num">${cnt("pending")+cnt("proof")}</h2><p class="small muted">${cnt("proof")} com comprovativo${nDiff?` · ${nDiff} paga${nDiff>1?"s":""} com diferença por acertar`:""}</p></div>
     <div class="card"><span class="eyebrow">Recebido</span><h2 class="num">${eur(sumPaid)}</h2><p class="small muted">${cnt("paid")} reservas pagas</p></div></div>
-   <div class="card tbl"><table><thead><tr><th>Ref.</th><th>Cliente</th><th>Hotel / noites</th><th>Método</th><th class="r">Esperado</th><th class="r">Recebido</th><th>Estado</th><th>Ações</th></tr></thead><tbody>
-   ${bs.map(b=>{const h=hotel(b.hotel);const diff=b.total-b.received;return `<tr>
+   ${bookingFilters(bs.filter(bookingMatches).length,bs.length)}<div class="card tbl"><table><thead><tr><th>Ref.</th><th>Cliente</th><th>Hotel / noites</th><th>Método</th><th class="r">Esperado</th><th class="r">Recebido</th><th>Estado</th><th>Ações</th></tr></thead><tbody>
+   ${bs.filter(bookingMatches).map(b=>{const h=hotel(b.hotel);const diff=b.total-b.received;return `<tr>
     <td class="mono">${b.ref}${b.example?'<br><span class="pill grey">exemplo</span>':""}</td>
     <td>${esc(b.guest.fname)} ${esc(b.guest.lname)}<br><span class="small muted">${esc(b.guest.email)} · ${esc(b.guest.country)}</span></td>
     <td>${esc(h?h.name:b.hotel)}<br><span class="small muted num">${b.nights.map(d=>fmtD(d,{day:"numeric"})).join(", ")} mai · ${b.rooms}× ${b.occ==="double"?"duplo":"indiv."}</span></td>
@@ -787,6 +790,165 @@ function aSettings(){const s=S.settings;const f=(k,l,type="text")=>`<label>${l}<
   <p class="small muted">Dados da Pangea, Lda (RNAVT 2887, do Registo Nacional de Turismo). Seguro AGEAS válido até 20/01/2027: atualizar a apólice depois da renovação. Falta a % de desconto.</p></form>`}
 
 
+/* ============ ADMIN: booking filters, hotel accounts, rooming list ============ */
+/* Private per-hotel data (NET rates, deposit plan, payments to the hotel) lives in S.accounts[hotelId].
+   On the live site it is stored in the admin-only table hotel_accounts (never readable by visitors). */
+const ORG_HOTEL="dluis";
+let bf={q:"",st:"",h:""}, payDel=null, rl={h:"",unpaid:true,contacts:false};
+const todayISO=()=>new Date().toISOString().slice(0,10);
+const daysTo=d=>Math.round((new Date(d+"T12:00:00Z")-new Date(todayISO()+"T12:00:00Z"))/864e5);
+const dPT=d=>d?new Date(d+"T12:00:00Z").toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}):"";
+const r2=n=>Math.round(n*100)/100;
+function acct(hid){S.accounts=S.accounts||{};const ev=(S.settings.eventNights||[])[0]||S.settings.firstNight;
+  const a=S.accounts[hid]=S.accounts[hid]||{};
+  a.net=a.net||{single:0,double:0};if(!a.refDate)a.refDate=ev;a.deposits=a.deposits||[];a.payments=a.payments||[];
+  if(a.base===undefined)a.base=null;a.roomingDue=a.roomingDue||"";a.roomingSent=a.roomingSent||"";a.notes=a.notes||"";return a}
+const occPT=o=>o==="double"?"Duplo":"Individual";
+const checkout=b=>addDay([...b.nights].sort().slice(-1)[0],1);
+const checkin=b=>[...b.nights].sort()[0];
+/* ---- money per hotel */
+function hotelMoney(h){const a=acct(h.id);
+  const bs=S.bookings.filter(b=>b.hotel===h.id&&b.status!=="cancelled"&&b.status!=="request");
+  const cost=r2(bs.reduce((s,b)=>s+(+a.net[b.occ]||0)*b.nights.length*b.rooms,0));
+  const sales=r2(bs.reduce((s,b)=>s+b.total,0)),received=r2(bs.reduce((s,b)=>s+b.received,0));
+  const roomNights=Object.values(h.stock||{}).reduce((s,n)=>s+(+n||0),0);
+  const contract=r2(roomNights*(+a.net.single||0));
+  const base=a.base!==null&&a.base!==""&&!isNaN(+a.base)?+a.base:contract;
+  const paid=r2(a.payments.reduce((s,p)=>s+(+p.amount||0),0));
+  let cumDue=0;const deps=[...a.deposits].sort((x,y)=>y.days-x.days).map(d=>{const amt=r2(base*(+d.pct||0)/100);cumDue=r2(cumDue+amt);const due=addDay(a.refDate,-(+d.days||0));
+    const ok=paid+0.009>=cumDue,left=daysTo(due);return {...d,due,amt,cumDue,ok,left,state:ok?"ok":left<0?"late":left<=14?"soon":"later"}});
+  const next=deps.find(d=>!d.ok)||null;
+  let org=null;if(h.id===ORG_HOTEL&&(S.org||[]).length){const rn=S.org.reduce((s,b)=>s+b.count*b.nights.length,0);org={roomNights:rn,value:r2(rn*(+a.net.single||0))}}
+  const noNet=!(+a.net.single>0)||(bs.some(b=>b.occ==="double")&&!(+a.net.double>0));
+  return {a,bs,cost,sales,received,roomNights,contract,base,paid,deps,next,noNet,margin:noNet?0:r2(sales-cost),balance:r2(cost-paid),org}}
+function depPill(d){return d.state==="ok"?'<span class="pill ok">Pago</span>':d.state==="late"?`<span class="pill bad">Em atraso ${-d.left} dia${d.left===-1?"":"s"}</span>`:`<span class="pill ${d.state==="soon"?"warn":"grey"}">Faltam ${d.left} dia${d.left===1?"":"s"}</span>`}
+function aAccounts(){const hs=S.hotels.filter(h=>h.public||Object.keys(h.stock||{}).length||S.bookings.some(b=>b.hotel===h.id));
+  const ms=hs.map(h=>({h,m:hotelMoney(h)}));const tot=k=>r2(ms.reduce((s,x)=>s+x.m[k],0));const miss=ms.filter(x=>x.m.noNet&&x.m.bs.length).map(x=>esc(x.h.name));
+  return `<div class="note">Valores NET e margem são internos: só aparecem aqui, para administradores. Custos calculados com o preço NET de cada hotel × noites × quartos das reservas ativas (sem pedidos e sem canceladas). Margem antes de comissões do cartão; camas extra não contam.</div>
+  <div class="grid3"><div class="card"><span class="eyebrow">Vendido aos clientes</span><h2 class="num">${eur(tot("sales"))}</h2><p class="small muted">${eur(tot("received"))} já recebido</p></div>
+   <div class="card"><span class="eyebrow">Custo NET dos hotéis</span><h2 class="num">${eur(tot("cost"))}</h2><p class="small muted">${eur(tot("paid"))} já pago aos hotéis</p></div>
+   <div class="card"><span class="eyebrow">Margem da agência</span><h2 class="num">${eur(tot("margin"))}</h2><p class="small muted">${miss.length?"Sem contar "+miss.join(", ")+" (falta o preço NET)":tot("sales")?Math.round(tot("margin")/tot("sales")*1000)/10+"% das vendas":"sem vendas ainda"}</p></div></div>
+  <div class="card tbl"><table><thead><tr><th>Hotel</th><th class="r">Vendido</th><th class="r">Custo NET</th><th class="r">Margem</th><th class="r">Pago ao hotel</th><th>Próximo depósito</th></tr></thead><tbody>
+   ${ms.map(({h,m})=>`<tr><td>${esc(h.name)}</td><td class="r num">${eur(m.sales)}</td><td class="r num">${m.noNet?'<span class="pill warn">falta NET</span>':eur(m.cost)}</td><td class="r num">${m.noNet?"–":eur(m.margin)}</td><td class="r num">${eur(m.paid)}</td>
+     <td>${m.next?`${dPT(m.next.due)} · <b class="num">${eur(r2(m.next.cumDue-m.paid))}</b> ${depPill(m.next)}`:m.deps.length?'<span class="pill ok">Depósitos em dia</span>':'<span class="small muted">sem plano</span>'}</td></tr>`).join("")}
+  </tbody></table></div>
+  ${ms.map(({h,m})=>accountCard(h,m)).join("")}`}
+function accountCard(h,m){const a=m.a;
+  return `<div class="card stack" id="acct-${h.id}"><div class="row between"><h3>${esc(h.name)}</h3><span class="small muted">NET: individual ${a.net.single?eur(a.net.single):"–"} · duplo ${a.net.double?eur(a.net.double):"–"}</span></div>
+  <div class="tbl"><table class="num"><tbody>
+   <tr><td>Vendido aos clientes (${m.bs.length} reserva${m.bs.length===1?"":"s"})</td><td class="r">${eur(m.sales)}</td></tr>
+   <tr><td>Recebido dos clientes</td><td class="r">${eur(m.received)}</td></tr>
+   <tr><td>Custo NET dessas reservas</td><td class="r">${eur(m.cost)}</td></tr>
+   <tr><td><b>Margem</b></td><td class="r">${m.noNet?'<span class="pill warn">falta o preço NET: preencha em Configurar</span>':`<b>${eur(m.margin)}</b>`}${m.sales&&!m.noNet?` <span class="small muted">(${Math.round(m.margin/m.sales*1000)/10}%)</span>`:""}</td></tr>
+   <tr><td>Pago ao hotel</td><td class="r">${eur(m.paid)}</td></tr>
+   <tr><td><b>${m.balance>=0?"Por pagar ao hotel (custo das reservas − pago)":"Adiantado ao hotel (depósitos acima do vendido)"}</b></td><td class="r"><b>${eur(Math.abs(m.balance))}</b></td></tr>
+   ${m.org?`<tr><td>Stock da organização: ${m.org.roomNights} quartos-noite × NET individual <span class="small muted">(não entra na margem)</span></td><td class="r">${eur(m.org.value)}</td></tr>`:""}
+  </tbody></table></div>
+  <div><span class="eyebrow">Plano de depósitos do contrato</span>
+   <p class="small muted">Base: ${a.base!==null&&a.base!==""?"valor indicado":"allotment ("+m.roomNights+" quartos-noite) × NET individual"} = <b class="num">${eur(m.base)}</b>. Prazos contados a partir de ${dPT(a.refDate)}.</p>
+   ${m.deps.length?`<div class="tbl"><table><thead><tr><th>Prazo</th><th>Data limite</th><th class="r">%</th><th class="r">Valor</th><th class="r">Acumulado</th><th>Estado</th></tr></thead><tbody>
+    ${m.deps.map(d=>`<tr><td>${d.days} dias antes</td><td class="num">${dPT(d.due)}</td><td class="r num">${d.pct}%</td><td class="r num">${eur(d.amt)}</td><td class="r num">${eur(d.cumDue)}</td><td>${depPill(d)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="small muted">Sem plano de depósitos. Preencha em "Configurar" abaixo.</p>'}</div>
+  <div><span class="eyebrow">Pagamentos feitos ao hotel</span>
+   ${a.payments.length?`<div class="tbl"><table><thead><tr><th>Data</th><th class="r">Valor</th><th>Nota</th><th></th></tr></thead><tbody>
+    ${[...a.payments].sort((x,y)=>x.date.localeCompare(y.date)).map(p=>`<tr><td class="num">${dPT(p.date)}</td><td class="r num">${eur(+p.amount)}</td><td>${esc(p.note)}</td><td class="r"><button class="btn ghost sm" data-paydel="${h.id}|${p.id}">${payDel===h.id+"|"+p.id?"Confirmar apagar":"Apagar"}</button></td></tr>`).join("")}</tbody></table></div>`:'<p class="small muted">Ainda nenhum pagamento registado.</p>'}
+   <form class="row" data-payform="${h.id}" style="gap:8px;align-items:flex-end;margin-top:8px">
+    <label>Data<input name="date" type="date" value="${todayISO()}" required></label>
+    <label>Valor (€)<input name="amount" type="number" step="0.01" min="0.01" required></label>
+    <label style="flex:1">Nota<input name="note" maxlength="120" placeholder="ex.: 1.º depósito, transferência CGD"></label>
+    <button class="btn sm">Registar pagamento</button></form></div>
+  <details><summary class="small"><b>Configurar</b> (preço NET, depósitos, rooming list)</summary>
+   <form class="stack" data-acctform="${h.id}" style="margin-top:10px"><div class="form">
+    <label>NET individual (€/noite)<input name="nsingle" type="number" step="0.01" min="0" value="${a.net.single||""}"></label>
+    <label>NET duplo (€/noite)<input name="ndouble" type="number" step="0.01" min="0" value="${a.net.double||""}"></label>
+    <label>Data de referência dos prazos (chegada)<input name="refDate" type="date" value="${a.refDate}"></label>
+    <label>Base dos depósitos (€, vazio = automático)<input name="base" type="number" step="0.01" min="0" value="${a.base??""}"></label>
+    <label>Enviar rooming list ao hotel até<input name="roomingDue" type="date" value="${a.roomingDue}"></label></div>
+    <label>Plano de depósitos: dias antes:percentagem, separados por vírgulas<input name="deps" placeholder="120:10, 90:40, 60:30, 30:20" value="${a.deposits.map(d=>d.days+":"+d.pct).join(", ")}"></label>
+    <label>Notas internas<textarea name="notes">${esc(a.notes)}</textarea></label>
+    <div class="row"><button class="btn sm">Gravar</button></div></form></details>
+  ${a.notes?`<p class="small muted">Notas: ${esc(a.notes)}</p>`:""}</div>`}
+function parseDeps(s){return String(s||"").split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(\d+)\s*[:=\/]\s*(\d+(?:[.,]\d+)?)\s*%?$/);return m?{days:+m[1],pct:+m[2].replace(",",".")}:null})}
+/* ---- rooming list */
+function roomingRows(h,opt){const a=acct(h.id);
+  const sts=opt.unpaid?["paid","proof","pending"]:["paid","proof"];
+  const rows=S.bookings.filter(b=>b.hotel===h.id&&sts.includes(b.status)).map(b=>{const g=b.guest||{};const eb=(h.extraBed||[]).find(x=>x.id===b.extra);
+    return {ref:b.ref,lname:g.lname||"",fname:g.fname||"",guest2:g.guest2||"",type:occPT(b.occ),rooms:b.rooms,cin:checkin(b),cout:checkout(b),nights:b.nights,arrival:g.arrival||"",extra:eb?eb.pt:"",notes:g.notes||"",country:g.country||"",company:g.company||"",
+      pay:b.status==="paid"?"Pago à agência":"Por pagar",email:g.email||"",phone:g.phone||""}});
+  if(h.id===ORG_HOTEL)(S.org||[]).forEach(bl=>bl.slots.forEach((s,i)=>{const n=s.name.trim();const sp=n.lastIndexOf(" ");
+    rows.push({ref:"ORG "+bl.label,lname:n?(sp>0?n.slice(sp+1):n):"(por atribuir)",fname:n&&sp>0?n.slice(0,sp):"",guest2:"",type:"Individual",rooms:1,cin:[...bl.nights].sort()[0],cout:addDay([...bl.nights].sort().slice(-1)[0],1),nights:bl.nights,arrival:"",extra:"",notes:s.notes||"",country:"",company:"",pay:"Organização",email:"",phone:""})}));
+  return rows.sort((x,y)=>x.cin.localeCompare(y.cin)||x.lname.localeCompare(y.lname,"pt"))}
+function roomingNights(rows){return [...new Set(rows.flatMap(r=>r.nights))].sort()}
+function roomingAoa(h,opt){const rows=roomingRows(h,opt),ns=roomingNights(rows);
+  const head=["Ref.","Apelido","Nome","2.º hóspede","Tipo de quarto","Quartos","Check-in","Check-out","Noites",...ns.map(d=>"Noite "+dPT(d).slice(0,5)),"Hora de chegada","Cama extra","Pedidos / notas","País","Empresa","Pagamento",...(opt.contacts?["Email","Telefone"]:[])];
+  const body=rows.map(r=>[r.ref,r.lname,r.fname,r.guest2,r.type,r.rooms,dPT(r.cin),dPT(r.cout),r.nights.length,...ns.map(d=>r.nights.includes(d)?r.rooms:""),r.arrival,r.extra,r.notes,r.country,r.company,r.pay,...(opt.contacts?[r.email,r.phone]:[])]);
+  const tot=["","","","","Total de quartos","","","","",...ns.map(d=>rows.filter(r=>r.nights.includes(d)).reduce((s,r)=>s+r.rooms,0))];
+  return {title:[[`Rooming list · ${h.name} · Jnation 2027`],[`Pangea, Lda · ${S.settings.email} · gerado em ${dPT(todayISO())}`],[]],head,body,tot,rows,ns}}
+function aRooming(){const hs=S.hotels.filter(h=>h.public||h.id===ORG_HOTEL||S.bookings.some(b=>b.hotel===h.id));
+  if(!rl.h||!hs.some(h=>h.id===rl.h))rl.h=(hs[0]||{}).id||"";const h=hotel(rl.h);if(!h)return '<p class="muted">Sem hotéis.</p>';
+  const a=acct(h.id),x=roomingAoa(h,rl);
+  return `<div class="card stack"><div class="row between" style="flex-wrap:wrap;gap:10px">
+   <label>Hotel<select id="rl-h">${hs.map(o=>`<option value="${o.id}" ${o.id===h.id?"selected":""}>${esc(o.name)}</option>`).join("")}</select></label>
+   <label style="flex-direction:row;align-items:center;gap:8px"><input id="rl-unpaid" type="checkbox" style="width:auto" ${rl.unpaid?"checked":""}>Incluir reservas ainda por pagar</label>
+   <label style="flex-direction:row;align-items:center;gap:8px"><input id="rl-contacts" type="checkbox" style="width:auto" ${rl.contacts?"checked":""}>Incluir email e telefone</label></div>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-rlx="one">Descarregar Excel deste hotel</button><button class="btn ghost" data-rlx="all">Descarregar Excel de todos os hotéis</button>
+    <button class="btn ghost" data-rlsent="${h.id}">${a.roomingSent?"Enviada em "+dPT(a.roomingSent)+" · marcar de novo hoje":"Marcar como enviada ao hotel hoje"}</button></div>
+   <p class="small muted">${a.roomingDue?`Enviar a este hotel até <b>${dPT(a.roomingDue)}</b> (${daysTo(a.roomingDue)>=0?"faltam "+daysTo(a.roomingDue)+" dias":"prazo passou há "+(-daysTo(a.roomingDue))+" dias"}). `:'Sem data de envio: defina-a em "Conta corrente" › Configurar. '}Pedidos a confirmar e reservas canceladas não entram. ${h.id===ORG_HOTEL?"Inclui o stock da organização (separador Stock organização).":""} Envie o ficheiro ao hotel por email.</p></div>
+  <div class="card tbl"><table><thead><tr>${["Ref.","Apelido","Nome","2.º hóspede","Tipo","Q.","Check-in","Check-out",...x.ns.map(d=>fmtD(d,{day:"numeric"})),"Chegada","Notas","Pagamento"].map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>
+   ${x.rows.length?x.rows.map(r=>`<tr><td class="mono small">${esc(r.ref)}</td><td>${esc(r.lname)}</td><td>${esc(r.fname)}</td><td>${esc(r.guest2)}</td><td>${r.type}</td><td class="num">${r.rooms}</td><td class="num">${dPT(r.cin)}</td><td class="num">${dPT(r.cout)}</td>${x.ns.map(d=>`<td class="num">${r.nights.includes(d)?r.rooms:""}</td>`).join("")}<td>${esc(r.arrival)}</td><td class="small">${esc(r.notes)}</td><td class="small">${r.pay}</td></tr>`).join(""):`<tr><td colspan="${11+x.ns.length}" class="muted">Ainda não há reservas para este hotel.</td></tr>`}
+   ${x.rows.length?`<tr><td colspan="8"><b>Total de quartos por noite</b></td>${x.ns.map(d=>`<td class="num"><b>${x.rows.filter(r=>r.nights.includes(d)).reduce((s,r)=>s+r.rooms,0)}</b></td>`).join("")}<td colspan="3"></td></tr>`:""}
+  </tbody></table></div>`}
+async function xlsxDownload(sheets,file){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+  const wb=XLSX.utils.book_new();sheets.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet(s.aoa);ws["!cols"]=s.aoa.reduce((w,r)=>(r.forEach((c,i)=>w[i]=Math.min(40,Math.max(w[i]||6,String(c??"").length+2))),w),[]).map(wch=>({wch}));
+    XLSX.utils.book_append_sheet(wb,ws,s.name.replace(/[\\\/?*\[\]:]/g," ").slice(0,31))});XLSX.writeFile(wb,file.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 ._-]+/g,"").replace(/\.(?!xlsx$)/g,"").replace(/\s+/g," "))}
+function roomingSheet(h){const x=roomingAoa(h,rl);return {name:h.name,aoa:[...x.title,x.head,...x.body,[],x.tot]}}
+/* ---- booking search, filters and export */
+function bookingMatches(b){const h=hotel(b.hotel);
+  if(bf.h&&b.hotel!==bf.h)return false;
+  if(bf.st){const diff=Math.abs(b.total-b.received)>0.009;
+    if(bf.st==="open"?!["pending","proof"].includes(b.status):bf.st==="diff"?!(b.status==="paid"&&diff):b.status!==bf.st)return false}
+  if(bf.q.trim()){const g=b.guest||{};const hay=normTxt([b.ref,g.fname,g.lname,g.guest2,g.email,g.company,g.phone,h?h.name:""].join(" "));
+    if(!normTxt(bf.q).split(" ").every(w=>hay.includes(w)))return false}
+  return true}
+function bookingFilters(n,total){const hs=S.hotels.filter(h=>S.bookings.some(b=>b.hotel===h.id)||h.public);
+  return `<div class="card row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+   <label style="flex:1;min-width:200px">Pesquisar (nome, referência, email, empresa)<input id="bf-q" value="${esc(bf.q)}" placeholder="ex.: Silva ou JN27-AB12" autocomplete="off"></label>
+   <label>Estado<select id="bf-st">${[["","Todos"],["request","A pedido"],["open","Por pagar (aguarda pagamento ou comprovativo)"],["pending","Aguarda pagamento"],["proof","Comprovativo recebido"],["paid","Pago"],["diff","Pago com diferença por acertar"],["cancelled","Cancelada"]].map(([k,l])=>`<option value="${k}" ${bf.st===k?"selected":""}>${l}</option>`).join("")}</select></label>
+   <label>Hotel<select id="bf-h"><option value="">Todos</option>${hs.map(h=>`<option value="${h.id}" ${bf.h===h.id?"selected":""}>${esc(h.name)}</option>`).join("")}</select></label>
+   ${bf.q||bf.st||bf.h?'<button class="btn ghost sm" id="bf-clear">Limpar filtros</button>':""}
+   <button class="btn sm" id="bf-xlsx">Exportar Excel</button>
+   <span class="small muted" id="bf-count" style="width:100%">${n===total?total+" reserva"+(total===1?"":"s"):n+" de "+total+" reservas"}</span></div>`}
+function bookingsSheet(){const rows=[...S.bookings].filter(bookingMatches).sort((a,b)=>b.created.localeCompare(a.created));
+  return [["Ref.","Data da reserva","Estado","Hotel","Check-in","Check-out","Noites","Quartos","Tipo","Nome","Apelido","2.º hóspede","Email","Telefone","País","Empresa","NIF","Método","Total (€)","Recebido (€)","Diferença (€)","Hora de chegada","Notas"],
+   ...rows.map(b=>{const g=b.guest||{},h=hotel(b.hotel);return [b.ref,dPT((b.created||"").slice(0,10)),PT_ST[b.status]||b.status,h?h.name:b.hotel,dPT(checkin(b)),dPT(checkout(b)),b.nights.length,b.rooms,occPT(b.occ),g.fname||"",g.lname||"",g.guest2||"",g.email||"",g.phone||"",g.country||"",g.company||"",g.vat||"",b.method==="card"?"Cartão":"Transferência",r2(b.total),r2(b.received),r2(b.total-b.received),g.arrival||"",g.notes||""]})]}
+/* ---- reminders shown on every admin tab */
+function adminAlerts(){const out=[];S.hotels.forEach(h=>{if(!S.accounts||!S.accounts[h.id])return;const m=hotelMoney(h),a=m.a;
+  if(m.next&&m.next.left<=14)out.push(`${esc(h.name)}: depósito de ${eur(r2(m.next.cumDue-m.paid))} ${m.next.left<0?"em atraso desde":"até"} ${dPT(m.next.due)}`);
+  if(a.roomingDue&&!a.roomingSent&&daysTo(a.roomingDue)<=14)out.push(`${esc(h.name)}: enviar rooming list ${daysTo(a.roomingDue)<0?"(prazo passou a":"até"} ${dPT(a.roomingDue)}${daysTo(a.roomingDue)<0?")":""}`)});
+  return out.length?`<div class="note"><b>A tratar:</b> ${out.join(" · ")}</div>`:""}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-paydel],[data-rlx],[data-rlsent],#bf-clear,#bf-xlsx");if(!el)return;
+  if(el.dataset.paydel){if(payDel!==el.dataset.paydel){payDel=el.dataset.paydel;render();return}
+    const [hid,pid]=el.dataset.paydel.split("|");const a=acct(hid);a.payments=a.payments.filter(p=>String(p.id)!==pid);payDel=null;acctPersist(hid,"Pagamento apagado.");render();return}
+  if(el.dataset.rlx){const hs=el.dataset.rlx==="all"?S.hotels.filter(h=>roomingRows(h,rl).length):[hotel(rl.h)];
+    if(!hs.length){toast("Ainda não há reservas para a rooming list.");return}
+    xlsxDownload(hs.map(roomingSheet),`Rooming list ${hs.length===1?hs[0].name:"todos os hoteis"} ${todayISO()}.xlsx`).catch(err=>toast("Erro: "+err.message));return}
+  if(el.dataset.rlsent){const a=acct(el.dataset.rlsent);a.roomingSent=todayISO();acctPersist(el.dataset.rlsent,"Marcada como enviada hoje.");render();return}
+  if(el.id==="bf-clear"){bf={q:"",st:"",h:""};render();return}
+  if(el.id==="bf-xlsx"){xlsxDownload([{name:"Reservas",aoa:bookingsSheet()}],`Reservas Jnation 2027 ${todayISO()}.xlsx`).catch(err=>toast("Erro: "+err.message));return}
+});
+document.addEventListener("input",e=>{if(e.target.id!=="bf-q")return;bf.q=e.target.value;const pos=e.target.selectionStart;render();const i=document.getElementById("bf-q");if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}});
+document.addEventListener("change",e=>{const id=e.target.id;
+  if(id==="bf-st"){bf.st=e.target.value;render()} if(id==="bf-h"){bf.h=e.target.value;render()}
+  if(id==="rl-h"){rl.h=e.target.value;render()} if(id==="rl-unpaid"){rl.unpaid=e.target.checked;render()} if(id==="rl-contacts"){rl.contacts=e.target.checked;render()}});
+document.addEventListener("submit",e=>{const f=e.target;
+  if(f.dataset.payform){e.preventDefault();const hid=f.dataset.payform,a=acct(hid),amt=+f.elements.amount.value;if(!(amt>0)||!f.elements.date.value){toast("Indique a data e o valor.");return}
+    a.payments.push({id:Date.now(),date:f.elements.date.value,amount:r2(amt),note:f.elements.note.value.trim()});acctPersist(hid,"Pagamento registado.");render();return}
+  if(f.dataset.acctform){e.preventDefault();const hid=f.dataset.acctform,a=acct(hid),v=n=>f.elements[n].value;const deps=parseDeps(v("deps"));
+    if(deps.some(d=>!d)){toast('Plano de depósitos inválido. Use o formato "90:20, 30:60".');return}
+    const sum=deps.reduce((s,d)=>s+d.pct,0);if(sum>100.001){toast("As percentagens dos depósitos somam "+sum+"%, mais de 100%.");return}
+    Object.assign(a,{net:{single:+v("nsingle")||0,double:+v("ndouble")||0},refDate:v("refDate")||a.refDate,base:v("base")===""?null:+v("base"),roomingDue:v("roomingDue"),deposits:deps,notes:v("notes")});
+    acctPersist(hid,"Conta do hotel gravada.");render();return}
+});
+
 /* ============ TERMS (adapted from the agency's general conditions, DL 17/2018) ============ */
 function termsSections(){const s=S.settings;const id=`${esc(s.holder)}, ${esc(s.address)}, NIF ${esc(s.nif)}, RNAVT n.º ${esc(s.rnavt)}, tel. ${esc(s.phone)}, ${esc(s.email)}`;
  const hotels=S.hotels.filter(h=>h.public).sort(byPrice).map(h=>`<li><b>${esc(h.name)}</b>: ${esc(L(h.cancel)||(tx("Condições a indicar.","Conditions to be confirmed.","Condiciones por confirmar.","Conditions à confirmer.")))}</li>`).join("");
@@ -908,7 +1070,7 @@ document.addEventListener("click",e=>{
    case "csv-sample":document.getElementById("csvtext").value=sampleCsv();analyseCsv(sampleCsv());break;
    case "csv-apply":{const r=applyCsv();save();adminTab="bookings";render();toast(r.touched.length+" movimento(s) aplicados, "+r.paid+" reserva(s) passaram a Pago.");break}
    case "h-add":S.hotels.push({id:"h"+Date.now(),name:"Novo hotel",stars:4,public:false,address:"",lat:40.205,lng:-8.42,desc:{en:"",pt:""},rates:{single:100,double:110},allowDouble:true,provisional:true,extraBed:[],stock:{},release:null,walk:{km:0,min:0},car:{km:0,min:0},route:null});save();render();toast("Hotel adicionado (oculto até marcar 'Visível').");break;
-   case "reset":S=seed();save();render();toast("Dados de exemplo repostos.");break;
+   case "reset":S=seed();S.accounts=clone(SEED_ACCOUNTS);save();render();toast("Dados de exemplo repostos.");break;
   }
 });
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".night,.opt")){e.preventDefault();e.target.click()}});
@@ -935,7 +1097,7 @@ document.addEventListener("submit",e=>{
   if(f.id==="sform"){const s=S.settings;["discount","transferDays","changeFee"].forEach(k=>s[k]=+f.elements[k].value);["holder","iban","bic","nif","rnavt","email","address","phone","insurance","firstNight","lastNight"].forEach(k=>s[k]=f.elements[k].value);save();render();toast("Definições gravadas.");return}
   if(f.dataset.hform!==undefined){const h=S.hotels[+f.dataset.hform];const v=n=>f.elements[n].value;
     Object.assign(h,{name:v("name"),stars:+v("stars"),address:v("address"),lat:+v("lat"),lng:+v("lng"),allowDouble:v("allowDouble")==="1",provisional:v("provisional")==="1",release:v("release")||null,public:f.elements.public.checked});
-    h.rates={single:+v("single"),double:+v("double")};h.walk={km:+v("wkm"),min:+v("wmin")};h.car={km:+v("ckm"),min:+v("cmin")};h.desc={en:v("desc_en"),pt:v("desc_pt")};h.cancel={en:v("cx_en"),pt:v("cx_pt")};h.photos=v("photos").split(/\s+/).filter(Boolean);
+    h.rates={single:+v("single"),double:+v("double")};h.walk={km:+v("wkm"),min:+v("wmin")};h.car={km:+v("ckm"),min:+v("cmin")};h.desc={...h.desc,en:v("desc_en"),pt:v("desc_pt")};h.cancel={...(h.cancel||{}),en:v("cx_en"),pt:v("cx_pt")};h.photos=v("photos").split(/\s+/).filter(Boolean);
     allNights().forEach(d=>{const n=+v("st_"+d);if(n>0)h.stock[d]=n;else delete h.stock[d]});
     if(!h.walk.km&&h.lat){const km=haversine([h.lng,h.lat],[VENUE.lng,VENUE.lat])*1.3;h.walk={km:Math.round(km*10)/10,min:Math.round(km/4.5*60)}}
     save();render();toast("Hotel gravado.");return}
