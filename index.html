@@ -1138,13 +1138,19 @@ function vTerms(){return `<div class="stack"><h1>${tx("Termos e condições","Te
 
 /* ============ ROUTER ============ */
 const VIEWS={home:vHome,hotels:vHotels,book:vBook,details:vDetails,pay:vPay,confirm:vConfirm,faq:vFaq,terms:vTerms,admin:vAdmin};
+/* The agency panel has its own address (painel.html → ?painel) and is not linked from the public site. */
+const PANEL=new URLSearchParams(location.search).has("painel");
+function panelChrome(){const br=document.querySelector("header.top .brand");if(br){br.href="?painel";br.innerHTML='<span class="tile" aria-hidden="true"></span><span style="display:flex;flex-direction:column;line-height:1.15"><span>Painel da agência</span><small>Pangea, Lda · Jnation 2027</small></span>'}
+  const lg=document.querySelector("header.top .lang");if(lg)lg.style.display="none";document.title="Painel da agência · Jnation 2027"}
 function render(){
+  if(!PANEL&&(location.hash||"").slice(1)==="admin"){location.replace(location.pathname+"?painel");return}
+  if(PANEL)panelChrome()
   document.documentElement.lang=lang;
-  const v=(location.hash||"#home").slice(1);const view=VIEWS[v]?v:"home";
+  const v=PANEL?"admin":(location.hash||"#home").slice(1);const view=VIEWS[v]&&v!=="admin"||PANEL?v:"home";
   document.getElementById("demowrap").hidden=true;
-  document.getElementById("nav").innerHTML=[["home"],["hotels"],["book"],["faq"],["admin"]].map(([k])=>`<a href="#${k}" class="${view===k||(k==="book"&&["details","pay","confirm"].includes(view))?"on":""}">${t(k)}</a>`).join("");
+  document.getElementById("nav").innerHTML=PANEL?`<a href="./" target="_blank" rel="noopener">Ver o site público</a>`:[["home"],["hotels"],["book"],["faq"]].map(([k])=>`<a href="#${k}" class="${view===k||(k==="book"&&["details","pay","confirm"].includes(view))?"on":""}">${t(k)}</a>`).join("");
   ["en","pt","es","fr"].forEach(x=>{const b=document.getElementById("l-"+x);if(b)b.className=lang===x?"on":""});
-  const st=S.settings;document.getElementById("foot").innerHTML=`${t("agency")} ${esc(st.holder)} · RNAVT ${esc(st.rnavt)} · ${esc(st.email)} · <a href="#faq">${t("faq")}</a> · <a href="#terms">${tx("Termos e condições","Terms and conditions","Términos y condiciones","Conditions générales")}</a>`;
+  const st=S.settings;document.getElementById("foot").innerHTML=PANEL?`Painel privado da agência · ${esc(st.holder)} · RNAVT ${esc(st.rnavt)}`:`${t("agency")} ${esc(st.holder)} · RNAVT ${esc(st.rnavt)} · ${esc(st.email)} · <a href="#faq">${t("faq")}</a> · <a href="#terms">${tx("Termos e condições","Terms and conditions","Términos y condiciones","Conditions générales")}</a>`;
   const html=VIEWS[view]();if(html)document.getElementById("app").innerHTML=html;
   if(!["admin","terms"].includes(view))jnMark(document.getElementById("app"));jnMark(document.querySelector("header.top .brand"));
   if(view==="pay"&&cart.pay)syncPay();
@@ -1152,7 +1158,7 @@ function render(){
 function jnMark(root){if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/J[Nn]ation/.test(n.nodeValue)&&!n.parentElement.closest("script,style,textarea,option,select,.jn,input")?1:2});const ns=[];while(w.nextNode())ns.push(w.currentNode);
   ns.forEach(n=>{const f=document.createDocumentFragment();n.nodeValue.split(/(J[Nn]ation)/).forEach((p,i)=>{if(i%2){const s=document.createElement("span");s.className="jn";s.setAttribute("aria-label","JNation");s.innerHTML='<img class="jn-owl" src="img/jnation-owl.png" alt=""><b>J</b>Nation';f.appendChild(s)}else if(p)f.appendChild(document.createTextNode(p))});n.parentNode.replaceChild(f,n)})}
 function syncPay(){const m=document.getElementById("stripe-mock");if(m)m.hidden=true}
-window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{if(PANEL&&adminOn)return;render();window.scrollTo(0,0)});
 
 /* ============ EVENTS ============ */
 function toggleNight(d){
@@ -1186,7 +1192,7 @@ document.addEventListener("click",e=>{
     dbUpdBooking(b).then(r=>{if(r.error)toast("Erro ao gravar: "+r.error.message)});render();return}
   if(el.dataset.proofdl){sb.storage.from("proofs").createSignedUrl(el.dataset.proofdl,300).then(r=>{if(r.data)window.open(r.data.signedUrl,"_blank")});return}
   switch(el.id){
-   case "logout":sb.auth.signOut().then(()=>{adminOn=false;location.hash="home";location.reload()});break;
+   case "logout":sb.auth.signOut().then(()=>{adminOn=false;location.replace(location.pathname+"?painel")});break;
    case "go-details":if(cart.nights.length)location.hash="details";break;
    case "send-req":{el.disabled=true;dbBooking("transfer").then(b=>{el.disabled=false;if(b){cart.nights=[];location.hash="confirm"}});break}
    case "do-pay":el.disabled=true;dbBooking(cart.pay).then(b=>{el.disabled=false;if(!b)return;if(b.status==="request"||cart.pay==="transfer"){cart.nights=[];location.hash="confirm"}else startCard(b)});break;
@@ -1220,7 +1226,7 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("submit",e=>{
   e.preventDefault();const f=e.target;
-  if(f.id==="login"){const em=document.getElementById("a-email").value.trim();sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname+"#admin",shouldCreateUser:true}}).then(r=>{if(r.error)toast(r.error.message);else{document.getElementById("login").innerHTML="<p>Enviámos um link de acesso para <b>"+esc(em)+"</b>. Abra o email neste dispositivo e carregue no link.</p>"}});return}
+  if(f.id==="login"){const em=document.getElementById("a-email").value.trim();sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname+"?painel",shouldCreateUser:false}}).then(r=>{if(r.error){toast(/signup|not allowed|not found/i.test(r.error.message)?"Este email não tem acesso ao painel. Use o email da agência.":r.error.message);return}else{document.getElementById("login").innerHTML="<p>Enviámos um link de acesso para <b>"+esc(em)+"</b>. Abra o email neste dispositivo e carregue no link.</p>"}});return}
   if(f.id==="gform"){const g={};["fname","lname","email","phone","country","guest2","company","vat","arrival","notes"].forEach(k=>{const el=document.getElementById("g-"+k);if(el)g[k]=el.value.trim()});g.accept=document.getElementById("g-accept").checked;
     cart.guest=g;cart.pay=null;
     if(!g.fname||!g.lname||!/^\S+@\S+\.\S+$/.test(g.email)||!g.phone||!g.country||!g.accept){toast(t("fill"));return}
@@ -1244,6 +1250,6 @@ document.getElementById("app").innerHTML='<p class="muted" style="padding:40px 0
   if(q.get("ref")&&q.get("email")){const r=await sb.rpc("get_booking",{p_ref:q.get("ref"),p_email:q.get("email")});if(r.data){const d=r.data;S.bookings.push({ref:d.ref,hotel:d.hotel,nights:d.nights,occ:d.occ,rooms:d.rooms,guest:d.guest,method:d.method,total:+d.total,status:d.status,proof:d.proof?"✓":null});lastRef=d.ref;history.replaceState(null,"",location.pathname+"#confirm")}}
   else{try{const l=JSON.parse(sessionStorage.getItem("jn27-last")||"null");if(l&&location.hash==="#confirm"){const r=await sb.rpc("get_booking",{p_ref:l.ref,p_email:l.email});if(r.data){const d=r.data;S.bookings.push({ref:d.ref,hotel:d.hotel,nights:d.nights,occ:d.occ,rooms:d.rooms,guest:d.guest,method:d.method,total:+d.total,status:d.status,proof:d.proof?"✓":null});lastRef=d.ref}}}catch(e){}}
   render();
-  if(adminOn&&location.hash==="#admin")render();
+  if(adminOn&&PANEL)render();
 })();
 </script>

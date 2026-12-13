@@ -58,7 +58,7 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   const toast = async () => flat(await page.locator('#toast').innerText());
   const panel = page.locator('tr', { has: page.locator('#occ-sum') });
 
-  await page.goto('http://localhost:8791/index.html#admin');
+  await page.goto('http://localhost:8791/index.html?painel');
   await page.waitForSelector('td.mono', { timeout: 15000 });
   await fetch('http://localhost:8790/__calls');
   eq('panel lists the 5 bookings', await page.locator('td.mono').count(), 5);

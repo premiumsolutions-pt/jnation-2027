@@ -67,7 +67,7 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   const download = async click => { const [d] = await Promise.all([page.waitForEvent('download'), click()]); const f = await d.path(); return { name: d.suggestedFilename(), rows: XLSX.utils.sheet_to_json(XLSX.readFile(f).Sheets[XLSX.readFile(f).SheetNames[0]], { header: 1, defval: '' }), sheets: XLSX.readFile(f).SheetNames }; };
   const acct = async id => { const r = await db('select data from public.hotel_accounts where hotel_id = $1', [id]); return r.length ? r[0].data : null; };
 
-  await page.goto('http://localhost:8791/index.html#admin');
+  await page.goto('http://localhost:8791/index.html?painel');
   await page.waitForSelector('td.mono', { timeout: 15000 });
 
   // ---- bookings: search, filters, export
@@ -262,6 +262,17 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   await page.click('[data-tab=bookings]');
   await row('JN27-EEEE').locator('[data-bx=inv]').click();
   await page.screenshot({ path: '/tmp/panel_invoice.png', fullPage: true });
+
+  // ---- separate panel address
+  has('panel header', flat(await page.locator('header.top').innerText()), 'Painel da agência');
+  eq('panel hides the language buttons', await page.locator('header.top .lang').isHidden(), true);
+  await page.goto('http://localhost:8791/index.html#home'); await page.waitForSelector('#nav a');
+  hasNot('public nav has no agency link', flat(await page.locator('#nav').innerText()), 'Agency');
+  eq('public nav links', await page.locator('#nav a').count(), 4);
+  await page.goto('http://localhost:8791/index.html#admin'); await page.waitForURL(/\?painel/, { timeout: 10000 });
+  eq('old #admin address goes to the panel', new URL(page.url()).search, '?painel');
+  await page.waitForSelector('td.mono', { timeout: 15000 });
+  eq('login link returns to the panel address and does not create accounts', fs.readFileSync(path.join(repo, 'index.html'), 'utf8').includes('emailRedirectTo:location.origin+location.pathname+"?painel",shouldCreateUser:false'), true);
 
   eq('no native dialogs were used', dialogs, []);
   eq('no page errors', errors, []);
