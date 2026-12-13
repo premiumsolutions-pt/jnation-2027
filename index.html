@@ -669,6 +669,7 @@ function aBookings(){
     <td><div class="row" style="gap:6px">
      ${b.status==="request"?`<button class="btn sm" data-act="confirmreq" data-ref="${b.ref}">Hotel confirmou</button>`:""}
      ${b.status==="pending"||b.status==="proof"?`<button class="btn ghost sm" data-act="markpaid" data-ref="${b.ref}">Marcar pago</button>`:""}
+     ${b.status!=="cancelled"&&h&&h.allowDouble?`<button class="btn ghost sm" data-act="occ" data-ref="${b.ref}" title="Muda a ocupação e recalcula o preço">${b.occ==="double"?"Passar a individual":"Passar a duplo"}</button>`:""}
      ${b.status!=="cancelled"?`<button class="btn ghost sm" data-act="cancel" data-ref="${b.ref}">Cancelar</button>`:""}</div></td></tr>`}).join("")}
    </tbody></table></div>
    <p class="small muted">"Hotel confirmou" passa um pedido a "Aguarda pagamento" e (no site real) envia ao cliente o email com os dados de pagamento. A fatura é emitida por vocês no vosso programa de faturação.</p>`}
@@ -899,9 +900,15 @@ document.addEventListener("click",e=>{
   if(el.dataset.tab){adminTab=el.dataset.tab;render();return}
   if(el.dataset.act){const b=S.bookings.find(x=>x.ref===el.dataset.ref);if(!b)return;
     if(el.dataset.act==="confirmreq"){b.status="pending";toast("Pedido confirmado. Envie ao cliente os dados de pagamento.")}
+    if(el.dataset.act==="occ"){const h=hotel(b.hotel),s=S.settings,to=b.occ==="double"?"single":"double",n=b.nights.length;
+      const eb=(h.extraBed||[]).find(x=>x.id===b.extra);const fee=s.changeFee&&confirm("Cobrar a taxa de alteração de "+eur(s.changeFee)+"?")?s.changeFee:0;
+      const list=priceOf(h,to)*n*b.rooms+(eb?eb.price*n*b.rooms:0);const tot=(b.method==="transfer"?Math.round(list*(100-s.discount))/100:list)+fee;
+      b.log=(b.log||[]).concat([{at:new Date().toISOString(),event:"occ",from:b.occ,to,oldTotal:b.total,newTotal:tot,fee}]);
+      b.occ=to;b.listTotal=list+fee;b.total=tot;if(b.status==="paid"&&b.received<tot-0.009)b.status="pending";
+      toast((to==="double"?"Passou a duplo":"Passou a individual")+". Novo total "+eur(tot)+(b.received>tot+0.009?" (a devolver "+eur(b.received-tot)+")":b.received>0&&b.received<tot-0.009?" (falta "+eur(tot-b.received)+")":"")+".")}
     if(el.dataset.act==="markpaid"){b.received=b.total;b.status="paid";toast("Marcada como paga.")}
     if(el.dataset.act==="cancel"){b.status="cancelled";toast("Reserva cancelada. Stock libertado.")}
-    dbUpdBooking(b).then(r=>{if(r.error)toast("Erro ao gravar: "+r.error.message)});render();return}
+    dbUpdBooking(b,el.dataset.act==="occ"?{occ:b.occ,total:b.total,list_total:b.listTotal,log:b.log}:undefined).then(r=>{if(r.error)toast("Erro ao gravar: "+r.error.message)});render();return}
   if(el.dataset.proofdl){sb.storage.from("proofs").createSignedUrl(el.dataset.proofdl,300).then(r=>{if(r.data)window.open(r.data.signedUrl,"_blank")});return}
   switch(el.id){
    case "logout":sb.auth.signOut().then(()=>{adminOn=false;location.hash="home";location.reload()});break;
