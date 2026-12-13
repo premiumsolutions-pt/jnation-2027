@@ -22,7 +22,7 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
 
   // ---- 1. occupancy change on a paid example booking (Mark Taylor, card, Aeminium, 2 nights, single, €260)
   let page = await mk();
-  await open(page, '/demo.html#admin'); await login(page);
+  await open(page, '/demo.html?painel'); await login(page);
   has('demo: paid example before', flat(await row(page, 'Mark').innerText()), '1× indiv. Cartão €260.00 €260.00 Pago');
   await row(page, 'Mark').locator('[data-act=occ]').click();
   has('demo: panel', flat(await page.locator('#occ-sum').innerText()), 'Total atual €260.00 · novo total €280.00 · falta receber €20.00');
@@ -58,7 +58,7 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   eq('new demo after old saved data: Vila Galé visible', await page.evaluate(() => /Vila Gal/.test(document.querySelector('main').innerText)), true);
   eq('old saved data removed', await page.evaluate(() => Object.keys(localStorage).includes('jn27-demo-v8')), false);
   // ---- 3. when the built-in example data changes, saved data is dropped
-  await open(page, '/demo.html#admin'); await login(page); await row(page, 'Mark').locator('[data-act=cancel]').click();
+  await open(page, '/demo.html?painel'); await login(page); await row(page, 'Mark').locator('[data-act=cancel]').click();
   const k1 = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('jn27-demo-')));
   await open(page, '/changed.html#admin'); await login(page);
   const k2 = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('jn27-demo-')));
@@ -84,7 +84,7 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
 
   // ---- 6. demo: hotel accounts, rooming list and booking filters work with browser-saved data
   page = await mk();
-  await open(page, '/demo.html#admin'); await login(page);
+  await open(page, '/demo.html?painel'); await login(page);
   await page.fill('#bf-q', 'schmidt'); await page.locator('#bf-q').dispatchEvent('input');
   eq('demo: search', (await page.locator('td.mono').allInnerTexts()).length, 1);
   await page.click('[data-tab=accounts]');
@@ -100,7 +100,7 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
 
   // ---- 5. person-facing screenshot of the confirmation panel (2x)
   page = await mk({ deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
-  await open(page, '/demo.html#admin'); await login(page);
+  await open(page, '/demo.html?painel'); await login(page);
   await page.evaluate(() => { lang = 'pt'; render(); });
   await row(page, 'Mark').locator('[data-act=occ]').click(); await page.fill('#occ-g2', 'Jane Taylor');
   await page.addStyleTag({ content: 'header,.demo,#demowrap{position:static!important}' });

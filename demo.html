@@ -1098,13 +1098,19 @@ function vTerms(){return `<div class="stack"><h1>${tx("Termos e condições","Te
 
 /* ============ ROUTER ============ */
 const VIEWS={home:vHome,hotels:vHotels,book:vBook,details:vDetails,pay:vPay,confirm:vConfirm,faq:vFaq,terms:vTerms,admin:vAdmin};
+/* The agency panel has its own address (painel.html → ?painel) and is not linked from the public site. */
+const PANEL=new URLSearchParams(location.search).has("painel");
+function panelChrome(){const br=document.querySelector("header.top .brand");if(br){br.href="?painel";br.innerHTML='<span class="tile" aria-hidden="true"></span><span style="display:flex;flex-direction:column;line-height:1.15"><span>Painel da agência</span><small>Pangea, Lda · Jnation 2027</small></span>'}
+  const lg=document.querySelector("header.top .lang");if(lg)lg.style.display="none";document.title="Painel da agência · Jnation 2027"}
 function render(){
+  if(!PANEL&&(location.hash||"").slice(1)==="admin"){location.replace(location.pathname+"?painel");return}
+  if(PANEL)panelChrome()
   document.documentElement.lang=lang;
-  const v=(location.hash||"#home").slice(1);const view=VIEWS[v]?v:"home";
+  const v=PANEL?"admin":(location.hash||"#home").slice(1);const view=VIEWS[v]&&v!=="admin"||PANEL?v:"home";
   document.getElementById("demobar").textContent=t("demo");
-  document.getElementById("nav").innerHTML=[["home"],["hotels"],["book"],["faq"],["admin"]].map(([k])=>`<a href="#${k}" class="${view===k||(k==="book"&&["details","pay","confirm"].includes(view))?"on":""}">${t(k)}</a>`).join("");
+  document.getElementById("nav").innerHTML=PANEL?`<a href="./" target="_blank" rel="noopener">Ver o site público</a>`:[["home"],["hotels"],["book"],["faq"]].map(([k])=>`<a href="#${k}" class="${view===k||(k==="book"&&["details","pay","confirm"].includes(view))?"on":""}">${t(k)}</a>`).join("");
   ["en","pt","es","fr"].forEach(x=>{const b=document.getElementById("l-"+x);if(b)b.className=lang===x?"on":""});
-  const st=S.settings;document.getElementById("foot").innerHTML=`${t("agency")} ${esc(st.holder)} · RNAVT ${esc(st.rnavt)} · ${esc(st.email)} · <a href="#faq">${t("faq")}</a> · <a href="#terms">${tx("Termos e condições","Terms and conditions","Términos y condiciones","Conditions générales")}</a>`;
+  const st=S.settings;document.getElementById("foot").innerHTML=PANEL?`Painel privado da agência · ${esc(st.holder)} · RNAVT ${esc(st.rnavt)}`:`${t("agency")} ${esc(st.holder)} · RNAVT ${esc(st.rnavt)} · ${esc(st.email)} · <a href="#faq">${t("faq")}</a> · <a href="#terms">${tx("Termos e condições","Terms and conditions","Términos y condiciones","Conditions générales")}</a>`;
   const html=VIEWS[view]();if(html)document.getElementById("app").innerHTML=html;
   if(!["admin","terms"].includes(view))jnMark(document.getElementById("app"));jnMark(document.querySelector("header.top .brand"));
   if(view==="pay"&&cart.pay)syncPay();
@@ -1112,7 +1118,7 @@ function render(){
 function jnMark(root){if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/J[Nn]ation/.test(n.nodeValue)&&!n.parentElement.closest("script,style,textarea,option,select,.jn,input")?1:2});const ns=[];while(w.nextNode())ns.push(w.currentNode);
   ns.forEach(n=>{const f=document.createDocumentFragment();n.nodeValue.split(/(J[Nn]ation)/).forEach((p,i)=>{if(i%2){const s=document.createElement("span");s.className="jn";s.setAttribute("aria-label","JNation");s.innerHTML='<img class="jn-owl" src="img/jnation-owl.png" alt=""><b>J</b>Nation';f.appendChild(s)}else if(p)f.appendChild(document.createTextNode(p))});n.parentNode.replaceChild(f,n)})}
 function syncPay(){const m=document.getElementById("stripe-mock");if(m)m.hidden=true}
-window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{if(PANEL&&adminOn)return;render();window.scrollTo(0,0)});
 
 /* ============ EVENTS ============ */
 function toggleNight(d){
