@@ -82,6 +82,22 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   eq('public pages: no page errors', page.errors, []);
   await page.context().close();
 
+  // ---- 6. demo: hotel accounts, rooming list and booking filters work with browser-saved data
+  page = await mk();
+  await open(page, '/demo.html#admin'); await login(page);
+  await page.fill('#bf-q', 'schmidt'); await page.locator('#bf-q').dispatchEvent('input');
+  eq('demo: search', (await page.locator('td.mono').allInnerTexts()).length, 1);
+  await page.click('[data-tab=accounts]');
+  has('demo: accounts tab with example NET', flat(await page.locator('#acct-aeminium').innerText()), 'Valores de exemplo');
+  await page.locator('#acct-aeminium form[data-payform] [name=amount]').fill('50');
+  await page.locator('#acct-aeminium form[data-payform] button').click();
+  await page.reload(); await page.evaluate(() => document.documentElement.classList.add('jg-ok')); await login(page);
+  eq('demo: hotel payment kept after reload', await page.evaluate(() => S.accounts.aeminium.payments.map(p => p.amount)), [50]);
+  await page.click('[data-tab=rooming]');
+  has('demo: rooming list shows a paid example', flat(await page.locator('main').innerText()), 'Taylor');
+  eq('demo: no errors in the new tabs', page.errors, []);
+  await page.context().close();
+
   // ---- 5. person-facing screenshot of the confirmation panel (2x)
   page = await mk({ deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
   await open(page, '/demo.html#admin'); await login(page);

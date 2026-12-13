@@ -34,6 +34,9 @@ const RPC = {
   is_admin: () => ['select to_json(public.is_admin()) j', []],
   admin_set_occupancy: a => ['select to_json(public.admin_set_occupancy(p_ref => $1, p_occ => $2, p_fee => $3, p_guest2 => $4, p_expect => $5)) j',
     [a.p_ref, a.p_occ, a.p_fee === undefined ? false : a.p_fee, a.p_guest2 === undefined ? null : a.p_guest2, a.p_expect === undefined ? null : a.p_expect]],
+  admin_add_payment: a => ['select to_json(public.admin_add_payment(p_ref => $1, p_amount => $2, p_method => $3, p_date => $4::date, p_note => $5, p_line => $6)) j',
+    [a.p_ref, a.p_amount, a.p_method, a.p_date === undefined ? null : a.p_date, a.p_note === undefined ? null : a.p_note, a.p_line === undefined ? null : a.p_line]],
+  admin_set_invoice: a => ['select to_json(public.admin_set_invoice(p_ref => $1, p_invoice => $2, p_notes => $3)) j', [a.p_ref, a.p_invoice === undefined ? null : a.p_invoice, a.p_notes === undefined ? null : a.p_notes]],
   create_booking: a => ['select public.create_booking($1::jsonb) j', [JSON.stringify(a.p)]],
   get_booking: a => ['select public.get_booking($1, $2) j', [a.p_ref, a.p_email]],
 };
@@ -68,6 +71,16 @@ http.createServer(async (req, res) => {
         const sets = Object.keys(b).map(k => { if (!TYPES[k]) throw new Error('column not in test shim: ' + k); params.push(TYPES[k] === 'jsonb' ? JSON.stringify(b[k]) : b[k]); return ident(k) + ' = $' + params.length + '::' + TYPES[k]; });
         const where = filters(u.searchParams, params);
         await run(req, c => c.query('update public.' + table + ' set ' + sets.join(', ') + where, params)); return send(204);
+      }
+      if (req.method === 'POST' && table === 'hotels') {
+        const rows = [].concat(JSON.parse(body));
+        await run(req, async c => { for (const b of rows) await c.query('insert into public.hotels(id, sort, public, data, updated_at) values ($1, $2, $3, $4::jsonb, now()) on conflict (id) do update set sort = excluded.sort, public = excluded.public, data = excluded.data, updated_at = now()', [b.id, b.sort, b.public, JSON.stringify(b.data)]); });
+        return send(201);
+      }
+      if (req.method === 'POST' && table === 'hotel_accounts') {
+        const rows = [].concat(JSON.parse(body));
+        await run(req, async c => { for (const b of rows) await c.query('insert into public.hotel_accounts(hotel_id, data, updated_at) values ($1, $2::jsonb, now()) on conflict (hotel_id) do update set data = excluded.data, updated_at = now()', [b.hotel_id, JSON.stringify(b.data)]); });
+        return send(201);
       }
       if (req.method === 'POST' && table === 'bank_imports') {
         const b = JSON.parse(body);
