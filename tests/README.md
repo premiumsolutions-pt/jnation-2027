@@ -12,6 +12,9 @@ O que é testado:
 - `panel_extras.test.js`: no `index.html` real, a pesquisa e os filtros das reservas, a exportação Excel,
   a conta corrente por hotel (tabela privada `hotel_accounts`), a rooming list, os prazos,
   os pagamentos registados à mão (MB WAY e outros), as transferências em atraso e a faturação.
+- `conditions.test.js`: no `index.html` real, as condições do contrato por hotel (escala de cancelamento, mínimo de quartos
+  por noite para manter a tarifa de grupo, aviso "Decisão necessária", prazos e botões de decisão), com o relógio do
+  browser em datas de 2027.
 - `demo.test.js`: o `demo.html` (alteração de ocupação, dados guardados no browser, páginas públicas com 3 hotéis).
 
 ## Como correr
@@ -42,6 +45,7 @@ cd tests && npm install && cd ..
 node tests/shim.js &                                   # API local na porta 8790
 node tests/live_admin.test.js "$PWD"
 node tests/panel_extras.test.js "$PWD"
+node tests/conditions.test.js "$PWD"
 git show 429af7a:demo.html > /tmp/old-demo.html        # demo antiga, para o teste dos dados guardados
 node tests/demo.test.js "$PWD" /tmp/old-demo.html
 ```

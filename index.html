@@ -846,7 +846,7 @@ const r2=n=>Math.round(n*100)/100;
 function acct(hid){S.accounts=S.accounts||{};const ev=(S.settings.eventNights||[])[0]||S.settings.firstNight;
   const a=S.accounts[hid]=S.accounts[hid]||{};
   a.net=a.net||{single:0,double:0};if(!a.refDate)a.refDate=ev;a.deposits=a.deposits||[];a.payments=a.payments||[];
-  if(a.base===undefined)a.base=null;a.roomingDue=a.roomingDue||"";a.roomingSent=a.roomingSent||"";a.notes=a.notes||"";return a}
+  if(a.base===undefined)a.base=null;a.roomingDue=a.roomingDue||"";a.roomingSent=a.roomingSent||"";a.notes=a.notes||"";a.cancel=a.cancel||[];if(a.minRooms===undefined)a.minRooms=null;return a}
 const occPT=o=>o==="double"?"Duplo":"Individual";
 const checkout=b=>addDay([...b.nights].sort().slice(-1)[0],1);
 const checkin=b=>[...b.nights].sort()[0];
@@ -866,7 +866,32 @@ function hotelMoney(h){const a=acct(h.id);
   const noNet=!(+a.net.single>0)||(bs.some(b=>b.occ==="double")&&!(+a.net.double>0));
   return {a,bs,cost,sales,received,roomNights,contract,base,paid,deps,next,noNet,margin:noNet?0:r2(sales-cost),balance:r2(cost-paid),org}}
 function depPill(d){return d.state==="ok"?'<span class="pill ok">Pago</span>':d.state==="late"?`<span class="pill bad">Em atraso ${-d.left} dia${d.left===-1?"":"s"}</span>`:`<span class="pill ${d.state==="soon"?"warn":"grey"}">Faltam ${d.left} dia${d.left===1?"":"s"}</span>`}
-function aAccounts(){const hs=S.hotels.filter(h=>h.public||Object.keys(h.stock||{}).length||S.bookings.some(b=>b.hotel===h.id));
+/* ---- contract conditions: cancellation scale and minimum rooms to keep the group rate */
+function cancelScale(a){const t=[...(a.cancel||[])].sort((x,y)=>y.days-x.days);if(!t.length)return [];
+  const rows=[{from:null,to:addDay(a.refDate,-(t[0].days+1)),pct:0,days:null}];
+  t.forEach((x,i)=>rows.push({from:addDay(a.refDate,-x.days),to:i+1<t.length?addDay(a.refDate,-(t[i+1].days+1)):null,pct:x.pct,days:x.days,untilDays:i+1<t.length?t[i+1].days+1:null}));
+  const today=todayISO();rows.forEach(r=>r.now=(!r.from||r.from<=today)&&(!r.to||today<=r.to));return rows}
+function minRoomsCheck(h){const a=acct(h.id),c=a.minRooms;if(!c||!(+c.min>0))return null;
+  const nights=[...(c.nights&&c.nights.length?c.nights:Object.keys(h.stock||{}))].sort();
+  const act=S.bookings.filter(b=>b.hotel===h.id&&["pending","proof","paid"].includes(b.status));
+  const per=nights.map(n=>{const on=act.filter(b=>b.nights.includes(n));return {night:n,sold:on.reduce((s,b)=>s+b.rooms,0),paid:on.filter(b=>b.status==="paid").reduce((s,b)=>s+b.rooms,0)}});
+  const low=per.filter(p=>p.sold<+c.min),by=addDay(a.refDate,-(+c.days||0)),left=daysTo(by),warn=+c.warn||0,dec=c.decision||null;
+  const state=dec?"decided":!nights.length?"nonights":!low.length?"ok":left<0?"late":left<=Math.min(14,warn)?"urgent":left<=warn?"warn":"later";
+  return {c,per,low,by,left,warn,warnFrom:addDay(by,-warn),dec,state}}
+const nightsTxt=per=>per.map(p=>`${dPT(p.night).slice(0,5)}: ${p.sold}`).join(" · ");
+function conditionsBlock(h,a){const cs=cancelScale(a),mr=minRoomsCheck(h);if(!cs.length&&!mr)return "";
+  const rng=r=>!r.from?`até ${dPT(r.to)} <span class="small muted">(${cs[1].days+1} ou mais dias antes)</span>`:r.to?`${dPT(r.from)} a ${dPT(r.to)} <span class="small muted">(${r.days} a ${r.untilDays} dias antes)</span>`:`desde ${dPT(r.from)} <span class="small muted">(${r.days} dias ou menos)</span>`;
+  const mrPill=!mr?"":mr.state==="decided"?`<span class="pill ok">Decidido a ${dPT(mr.dec.date)}: ${mr.dec.choice==="keep"?"manter":"cancelar ou reduzir"}</span>`:mr.state==="ok"?'<span class="pill ok">Mínimo atingido em todas as noites</span>':mr.state==="nonights"?'<span class="pill warn">Indique as noites a verificar</span>':mr.state==="late"?`<span class="pill bad">Prazo passou há ${-mr.left} dia${mr.left===-1?"":"s"}</span>`:`<span class="pill ${mr.state==="later"?"grey":mr.state==="warn"?"warn":"bad"}">Faltam ${mr.left} dia${mr.left===1?"":"s"} para decidir</span>`;
+  return `<div><span class="eyebrow">Condições do contrato</span>
+   ${cs.length?`<div class="tbl"><table><thead><tr><th>Se cancelar ou reduzir</th><th class="r">Penalização</th><th></th></tr></thead><tbody>
+    ${cs.map(r=>`<tr style="${r.now?"font-weight:600":""}"><td class="num">${rng(r)}</td><td class="r num">${r.pct?r.pct+"%":"sem custos"}</td><td>${r.now?'<span class="pill info">Agora</span>':""}</td></tr>`).join("")}</tbody></table></div>`:""}
+   ${mr?`<div class="note" style="margin-top:8px${["warn","urgent","late"].includes(mr.state)?";border-color:var(--bad);background:var(--bad-soft)":""}"><div class="row between" style="flex-wrap:wrap;gap:8px"><b>Mínimo de ${mr.c.min} quartos por noite para manter a tarifa de grupo</b>${mrPill}</div>
+    <p class="small" style="margin:6px 0">Decidir se mantém ou cancela até <b>${dPT(mr.by)}</b> (${+mr.c.days||0} dias antes da chegada). Aviso na barra "A tratar" a partir de ${dPT(mr.warnFrom)}.</p>
+    <p class="small" style="margin:6px 0">Quartos vendidos por noite (reservas por pagar e pagas): <b class="num">${mr.per.length?nightsTxt(mr.per):"–"}</b>${mr.per.some(p=>p.paid!==p.sold)?` <span class="muted">· pagos: ${nightsTxt(mr.per.map(p=>({...p,sold:p.paid})))}</span>`:""}</p>
+    ${mr.c.note?`<p class="small muted" style="margin:6px 0">${esc(mr.c.note)}</p>`:""}
+    <div class="row" style="gap:8px;flex-wrap:wrap">${mr.dec?`<button class="btn ghost sm" data-mrdec="${h.id}|">Reabrir decisão</button>`:`<button class="btn ghost sm" data-mrdec="${h.id}|keep">Decidi manter</button><button class="btn ghost sm" data-mrdec="${h.id}|cancel">Decidi cancelar ou reduzir</button>`}</div></div>`:""}</div>`}
+function parseNights(s){return String(s||"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).map(x=>{if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;const m=x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:null})}
+function aAccounts(){const hs=S.hotels.filter(h=>h.public||Object.keys(h.stock||{}).length||S.bookings.some(b=>b.hotel===h.id)||(S.accounts&&S.accounts[h.id]&&Object.keys(S.accounts[h.id]).length));
   const ms=hs.map(h=>({h,m:hotelMoney(h)}));const tot=k=>r2(ms.reduce((s,x)=>s+x.m[k],0));const miss=ms.filter(x=>x.m.noNet&&x.m.bs.length).map(x=>esc(x.h.name));
   return `<div class="note">Valores NET e margem são internos: só aparecem aqui, para administradores. Custos calculados com o preço NET de cada hotel × noites × quartos das reservas ativas (sem pedidos e sem canceladas). Margem antes de comissões do cartão; camas extra não contam.</div>
   <div class="grid3"><div class="card"><span class="eyebrow">Vendido aos clientes</span><h2 class="num">${eur(tot("sales"))}</h2><p class="small muted">${eur(tot("received"))} já recebido</p></div>
@@ -892,6 +917,7 @@ function accountCard(h,m){const a=m.a;
    <p class="small muted">Base: ${a.base!==null&&a.base!==""?"valor indicado":"allotment ("+m.roomNights+" quartos-noite) × NET individual"} = <b class="num">${eur(m.base)}</b>. Prazos contados a partir de ${dPT(a.refDate)}.</p>
    ${m.deps.length?`<div class="tbl"><table><thead><tr><th>Prazo</th><th>Data limite</th><th class="r">%</th><th class="r">Valor</th><th class="r">Acumulado</th><th>Estado</th></tr></thead><tbody>
     ${m.deps.map(d=>`<tr><td>${d.days} dias antes</td><td class="num">${dPT(d.due)}</td><td class="r num">${d.pct}%</td><td class="r num">${eur(d.amt)}</td><td class="r num">${eur(d.cumDue)}</td><td>${depPill(d)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="small muted">Sem plano de depósitos. Preencha em "Configurar" abaixo.</p>'}</div>
+  ${conditionsBlock(h,a)}
   <div><span class="eyebrow">Pagamentos feitos ao hotel</span>
    ${a.payments.length?`<div class="tbl"><table><thead><tr><th>Data</th><th class="r">Valor</th><th>Nota</th><th></th></tr></thead><tbody>
     ${[...a.payments].sort((x,y)=>x.date.localeCompare(y.date)).map(p=>`<tr><td class="num">${dPT(p.date)}</td><td class="r num">${eur(+p.amount)}</td><td>${esc(p.note)}</td><td class="r"><button class="btn ghost sm" data-paydel="${h.id}|${p.id}">${payDel===h.id+"|"+p.id?"Confirmar apagar":"Apagar"}</button></td></tr>`).join("")}</tbody></table></div>`:'<p class="small muted">Ainda nenhum pagamento registado.</p>'}
@@ -900,7 +926,7 @@ function accountCard(h,m){const a=m.a;
     <label>Valor (€)<input name="amount" type="number" step="0.01" min="0.01" required></label>
     <label style="flex:1">Nota<input name="note" maxlength="120" placeholder="ex.: 1.º depósito, transferência CGD"></label>
     <button class="btn sm">Registar pagamento</button></form></div>
-  <details><summary class="small"><b>Configurar</b> (preço NET, depósitos, rooming list)</summary>
+  <details><summary class="small"><b>Configurar</b> (preço NET, depósitos, condições do contrato, rooming list)</summary>
    <form class="stack" data-acctform="${h.id}" style="margin-top:10px"><div class="form">
     <label>NET individual (€/noite)<input name="nsingle" type="number" step="0.01" min="0" value="${a.net.single||""}"></label>
     <label>NET duplo (€/noite)<input name="ndouble" type="number" step="0.01" min="0" value="${a.net.double||""}"></label>
@@ -908,6 +934,12 @@ function accountCard(h,m){const a=m.a;
     <label>Base dos depósitos (€, vazio = automático)<input name="base" type="number" step="0.01" min="0" value="${a.base??""}"></label>
     <label>Enviar rooming list ao hotel até<input name="roomingDue" type="date" value="${a.roomingDue}"></label></div>
     <label>Plano de depósitos: dias antes:percentagem, separados por vírgulas<input name="deps" placeholder="120:10, 90:40, 60:30, 30:20" value="${a.deposits.map(d=>d.days+":"+d.pct).join(", ")}"></label>
+    <label>Escala de cancelamento ou redução: a partir de N dias antes:penalização %, separados por vírgulas (antes do primeiro escalão é sem custos)<input name="cancel" placeholder="89:10, 67:50, 44:80, 20:100" value="${a.cancel.map(d=>d.days+":"+d.pct).join(", ")}"></label>
+    <div class="form"><label>Mínimo de quartos por noite para manter a tarifa (vazio = sem condição)<input name="mrmin" type="number" min="0" step="1" value="${a.minRooms?a.minRooms.min:""}"></label>
+    <label>Decidir manter ou cancelar até (dias antes da chegada)<input name="mrdays" type="number" min="0" step="1" value="${a.minRooms?a.minRooms.days:90}"></label>
+    <label>Avisar a partir de (dias antes dessa data)<input name="mrwarn" type="number" min="0" step="1" value="${a.minRooms?a.minRooms.warn:30}"></label>
+    <label>Noites a verificar (vazio = noites do stock)<input name="mrnights" placeholder="25/05/2027, 26/05/2027" value="${a.minRooms&&a.minRooms.nights?a.minRooms.nights.map(dPT).join(", "):""}"></label></div>
+    <label>Origem da condição do mínimo de quartos<input name="mrnote" maxlength="300" value="${esc(a.minRooms&&a.minRooms.note||"")}"></label>
     <label>Outros prazos (um por linha: data e descrição, ex.: 24/01/2027 1.ª posição de vendas)<textarea name="deadlines" rows="4">${esc((a.deadlines||[]).map(d=>dPT(d.date)+" "+d.label).join("\n"))}</textarea></label>
     <label>Notas internas<textarea name="notes">${esc(a.notes)}</textarea></label>
     <div class="row"><button class="btn sm">Gravar</button></div></form></details>
@@ -972,7 +1004,10 @@ function adminAlerts(){const out=[];S.hotels.forEach(h=>{if(!S.accounts||!S.acco
   if(a.roomingDue&&!a.roomingSent&&daysTo(a.roomingDue)<=14)out.push(`${esc(h.name)}: enviar rooming list ${daysTo(a.roomingDue)<0?"(prazo passou a":"até"} ${dPT(a.roomingDue)}${daysTo(a.roomingDue)<0?")":""}`)});
   (S.hotels||[]).forEach(h=>{const a=S.accounts&&S.accounts[h.id];if(!a)return;(a.deadlines||[]).forEach(d=>{if(!d.done&&daysTo(d.date)<=14)out.push(`${esc(h.name)}: ${esc(d.label)} ${daysTo(d.date)<0?"(passou a":"até"} ${dPT(d.date)}${daysTo(d.date)<0?")":""}`)})});
   const od=S.bookings.filter(b=>overdueDays(b)>0).length;if(od)out.push(`${od} transferência${od===1?"":"s"} com prazo passado (filtre em Reservas)`);
-  return out.length?`<div class="note"><b>A tratar:</b> ${out.join(" · ")}</div>`:""}
+  const dec=[];S.hotels.forEach(h=>{if(!S.accounts||!S.accounts[h.id])return;const a=acct(h.id);
+    const mr=minRoomsCheck(h);if(mr&&["warn","urgent","late"].includes(mr.state))dec.push(`${esc(h.name)}: só ${nightsTxt(mr.low)} quarto(s) vendido(s), mínimo ${mr.c.min} por noite para manter a tarifa de grupo. Decidir manter ou cancelar ${mr.left<0?"(o prazo passou a "+dPT(mr.by)+")":"até "+dPT(mr.by)+" ("+(mr.left===0?"hoje":"faltam "+mr.left+" dia"+(mr.left===1?"":"s"))+")"} <button class="btn ghost sm" data-tab="accounts">Ver Conta corrente</button>`);
+    const nx=cancelScale(a).find(r=>r.from&&r.from>todayISO());if(nx&&daysTo(nx.from)<=14){const cur=cancelScale(a).find(r=>r.now);out.push(`${esc(h.name)}: cancelar ou reduzir passa ${cur&&cur.pct?"de "+cur.pct+"% ":"de sem custos "}para ${nx.pct}% a ${dPT(nx.from)}`)}});
+  return (dec.length?`<div class="note" style="border-color:var(--bad);background:var(--bad-soft);margin-bottom:8px"><b>Decisão necessária:</b> ${dec.join(" · ")}</div>`:"")+(out.length?`<div class="note"><b>A tratar:</b> ${out.join(" · ")}</div>`:"")}
 document.addEventListener("click",e=>{const el=e.target.closest("[data-paydel],[data-rlx],[data-rlsent],#bf-clear,#bf-xlsx");if(!el)return;
   if(el.dataset.paydel){if(payDel!==el.dataset.paydel){payDel=el.dataset.paydel;render();return}
     const [hid,pid]=el.dataset.paydel.split("|");const a=acct(hid);a.payments=a.payments.filter(p=>String(p.id)!==pid);payDel=null;acctPersist(hid,"Pagamento apagado.");render();return}
@@ -994,6 +1029,9 @@ document.addEventListener("submit",e=>{const f=e.target;
     if(deps.some(d=>!d)){toast('Plano de depósitos inválido. Use o formato "90:20, 30:60".');return}
     const sum=deps.reduce((s,d)=>s+d.pct,0);if(sum>100.001){toast("As percentagens dos depósitos somam "+sum+"%, mais de 100%.");return}
     const dls=parseDeadlines(v("deadlines"));if(dls.some(d=>!d)){toast("Outros prazos: use uma linha por prazo, começando pela data (ex.: 24/01/2027 1.ª posição de vendas).");return}
+    const cxl=parseDeps(v("cancel"));if(cxl.some(d=>!d||d.pct>100)){toast('Escala de cancelamento inválida. Use o formato "89:10, 67:50, 44:80, 20:100".');return}
+    const mrn=parseNights(v("mrnights"));if(mrn.some(d=>!d)){toast("Noites a verificar: use datas separadas por vírgulas (ex.: 25/05/2027, 26/05/2027).");return}
+    a.cancel=cxl;a.minRooms=+v("mrmin")>0?{min:+v("mrmin"),days:+v("mrdays")||0,warn:+v("mrwarn")||0,nights:mrn,note:v("mrnote").trim(),decision:(a.minRooms||{}).decision||null}:null;
     const old=a.deadlines||[];a.deadlines=dls.map(d=>({...d,done:!!(old.find(o=>o.date===d.date&&o.label===d.label)||{}).done}));
     Object.assign(a,{net:{single:+v("nsingle")||0,double:+v("ndouble")||0},refDate:v("refDate")||a.refDate,base:v("base")===""?null:+v("base"),roomingDue:v("roomingDue"),deposits:deps,notes:v("notes")});
     acctPersist(hid,"Conta do hotel gravada.");render();return}
@@ -1050,7 +1088,9 @@ function allDeadlines(){const out=[];S.hotels.forEach(h=>{const has=S.accounts&&
   m.deps.forEach(d=>out.push({date:d.due,hotel:h.name,label:`Depósito ${d.pct}% (${d.days} dias antes): ${eur(d.amt)}${d.ok?"":" · falta "+eur(Math.min(d.amt,r2(d.cumDue-m.paid)))}`,done:d.ok,kind:"dep"}));
   if(h.release)out.push({date:h.release,hotel:h.name,label:"Release: quartos não vendidos voltam ao hotel",done:false,kind:"rel"});
   if(a.roomingDue)out.push({date:a.roomingDue,hotel:h.name,label:"Enviar rooming list"+(a.roomingSent?" (enviada a "+dPT(a.roomingSent)+")":""),done:!!a.roomingSent,kind:"rl"});
-  (a.deadlines||[]).forEach(d=>out.push({date:d.date,hotel:h.name,label:d.label,done:!!d.done,kind:"own",id:d.date+"|"+d.label}))});
+  (a.deadlines||[]).forEach(d=>out.push({date:d.date,hotel:h.name,label:d.label,done:!!d.done,kind:"own",id:d.date+"|"+d.label}));
+  const cs=cancelScale(a);cs.forEach((r,i)=>{if(r.to)out.push({date:r.to,hotel:h.name,label:r.pct?`Último dia para cancelar ou reduzir com ${r.pct}% de penalização (a seguir ${cs[i+1].pct}%)`:`Último dia para cancelar ou reduzir sem custos (a seguir ${cs[i+1].pct}%)`,done:false,kind:"cxl"})});
+  const mr=minRoomsCheck(h);if(mr)out.push({date:mr.by,hotel:h.name,label:`Decidir manter ou cancelar: mínimo ${mr.c.min} quartos por noite para manter a tarifa de grupo (vendidos ${mr.per.length?nightsTxt(mr.per):"–"})${mr.dec?" · decidido: "+(mr.dec.choice==="keep"?"manter":"cancelar ou reduzir"):""}`,done:!!mr.dec,kind:"min"})});
   return out.sort((x,y)=>x.date.localeCompare(y.date))}
 function aDeadlines(){const ds=allDeadlines(),open=ds.filter(d=>!d.done);
   const pill=d=>{if(d.done)return '<span class="pill ok">Feito</span>';const n=daysTo(d.date);return n<0?`<span class="pill bad">Passou há ${-n} dia${n===-1?"":"s"}</span>`:`<span class="pill ${n<=14?"warn":"grey"}">${n===0?"Hoje":"Faltam "+n+" dia"+(n===1?"":"s")}</span>`};
@@ -1058,7 +1098,9 @@ function aDeadlines(){const ds=allDeadlines(),open=ds.filter(d=>!d.done);
   <div class="card tbl"><table><thead><tr><th>Data</th><th>Hotel</th><th>O quê</th><th>Estado</th><th></th></tr></thead><tbody>
   ${ds.length?ds.map(d=>`<tr style="${d.done?"opacity:.55":""}"><td class="num">${dPT(d.date)}</td><td>${esc(d.hotel)}</td><td>${esc(d.label)}</td><td>${pill(d)}</td><td class="r">${d.kind==="own"?`<button class="btn ghost sm" data-dldone="${esc(S.hotels.find(h=>h.name===d.hotel).id)}|${esc(d.id)}">${d.done?"Reabrir":"Marcar feito"}</button>`:""}</td></tr>`).join(""):'<tr><td colspan="5" class="muted">Sem prazos. Preencha os planos de depósitos e outros prazos em Conta corrente › Configurar.</td></tr>'}
   </tbody></table></div><p class="small muted">${open.length} prazo${open.length===1?"":"s"} por cumprir.</p>`}
-document.addEventListener("click",e=>{const el=e.target.closest("[data-bx],[data-bxclose],[data-dldone]");if(!el)return;
+document.addEventListener("click",e=>{const el=e.target.closest("[data-bx],[data-bxclose],[data-dldone],[data-mrdec]");if(!el)return;
+  if(el.dataset.mrdec){e.preventDefault();const [hid,choice]=el.dataset.mrdec.split("|"),a=acct(hid);if(!a.minRooms)return;
+    a.minRooms.decision=choice?{choice,date:todayISO()}:null;acctPersist(hid,choice?"Decisão registada.":"Decisão reaberta.");render();return}
   if(el.dataset.bx){bx=bx&&bx.ref===el.dataset.ref&&bx.kind===el.dataset.bx?null:{ref:el.dataset.ref,kind:el.dataset.bx};render();return}
   if(el.dataset.bxclose){bx=null;render();return}
   if(el.dataset.dldone){const i=el.dataset.dldone.indexOf("|"),hid=el.dataset.dldone.slice(0,i),id=el.dataset.dldone.slice(i+1),a=acct(hid);
