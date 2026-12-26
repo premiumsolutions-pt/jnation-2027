@@ -258,6 +258,27 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   eq('export includes invoice columns', x.rows[0].slice(-2), ['Fatura', 'Notas internas']);
   eq('export invoicing state and address', [x.rows.find(r => r[0] === 'JN27-EEEE').slice(-3)[0], x.rows.find(r => r[0] === 'JN27-AAAA').slice(-3)[0], x.rows.find(r => r[0] === 'JN27-EEEE')[x.rows[0].indexOf('Morada')]], ['Faturado', 'Por faturar', 'Rua de Teste 1, 3000-001 Coimbra']);
   eq('export invoice value', x.rows.find(r => r[0] === 'JN27-EEEE').slice(-2), ['FR 2027/1', 'Enviada por email']);
+  // bank statement files, as exported by the bank (made-up data): Caixadirecta Empresas CSV/TSV and the older Caixadirecta CSV
+  await pool.query(ins, ['JN27-FFFF', 'aeminium', ['2027-05-25'], 'single', 1, { fname: 'Filipa', lname: 'Fonseca', phone: '1', country: 'PT' }, 'filipa@example.com', 'transfer', 1300, 1274.00, 0, 'pending', '1 hour']);
+  await page.reload(); await page.waitForSelector('td.mono');
+  const empresas = ['Consultar extrato - 26-12-2026 : 0000000000000', 'Nome empresa ;EMPRESA TESTE', 'NIF ;500000000', 'Conta ;0000000000000 - EUR - Conta à ordem ', 'Intervalo de ;19-12-2026 a 25-12-2026 ', 'Tipos de movimento ;Todos ', 'Saldo contabilístico Inicial ;1.000,00 ', 'Saldo contabilístico final ;2.400,56 ', '',
+    'Data mov. ;Data valor ;Origem ;Descrição ;Movimento ;Estorno ;Saldo contabilístico após movimento ;',
+    '22-12-2026;22-12-2026;TRF ;Filipa  Fonseca ;1.274,00;  ;2.400,56;', '21-12-2026;21-12-2026;LCRT ;FORNECEDOR 123 ;-50,10;  ;1.126,56;', '21-12-2026;21-12-2026;TRF ;OUTRO CLIENTE ;326,00;326,00;1.326,00;'].join('\r\n') + '\r\n';
+  const old = ['Data mov.;Data-valor;Descrição;Montante;Saldo contabilístico após movimento', '22-12-2026;22-12-2026;TRF FILIPA FONSECA;1.274,00;2.400,56', '21-12-2026;21-12-2026;FORNECEDOR 123;-50,10;1.126,56'].join('\r\n');
+  await page.click('[data-tab=import]');
+  const load = async (name, text) => { await page.setInputFiles('#csvfile', { name, mimeType: 'text/plain', buffer: Buffer.from(text, 'latin1') }); await page.waitForSelector('#csv-out h3'); await page.waitForTimeout(150); return flat(await page.locator('#csv-out').innerText()); };
+  for (const [name, text] of [['extrato.csv', empresas], ['extrato.tsv', empresas.replace(/;/g, '\t')]]) {
+    const o = await load(name, text);
+    has(name + ': credits and movements counted', o, '2 crédito(s) em 3 movimentos');
+    has(name + ': thousands and decimals read', o, '22-12-2026 Filipa Fonseca €1,274.00');
+    eq(name + ': booking suggested and ticked', [await page.locator('[data-csvref="0"]').inputValue(), await page.locator('[data-csvon="0"]').isChecked()], ['JN27-FFFF', true]);
+    has(name + ': reversal flagged', o, 'Tem estorno (326,00): confirme no banco');
+    eq(name + ': reversal not ticked', await page.locator('[data-csvon="1"]').isChecked(), false);
+  }
+  has('older Caixadirecta CSV still read', await load('antigo.csv', old), '1 crédito(s) em 2 movimentos');
+  await load('extrato.csv', empresas); await page.click('#csv-apply'); await page.waitForTimeout(500);
+  eq('statement applied', (await db("select received::text, status from public.bookings where ref = 'JN27-FFFF'"))[0], { received: '1274.00', status: 'paid' });
+  await pool.query("delete from public.bookings where ref = 'JN27-FFFF'"); await page.reload(); await page.waitForSelector('td.mono');
   // deadlines
   await page.click('[data-tab=accounts]');
   await page.locator('#acct-aeminium summary').click();

@@ -714,8 +714,8 @@ function aBookings(){
    <p class="small muted">"Hotel confirmou" passa um pedido a "Aguarda pagamento" e (no site real) envia ao cliente o email com os dados de pagamento. A fatura é emitida por vocês no vosso programa de faturação. "Passar a duplo" ou "Passar a individual" mostra o novo preço antes de confirmar; numa reserva já paga, a diferença fica assinalada até carregar em "Diferença recebida" ou "Diferença devolvida".</p>`}
 function aImport(){return `<div class="grid2" style="align-items:start"><div class="card stack">
   <h3>Importar extrato bancário</h3>
-  <p class="small muted">Carregue o extrato de movimentos da Caixadirecta: <b>Excel</b> (recomendado), <b>PDF</b> ou CSV. São lidos só os movimentos a crédito. Como o extrato da Caixa mostra apenas "TRF nome" e o valor, o sistema sugere a reserva quando o <b>valor</b> e o <b>nome</b> coincidem (ou quando aparece a referência <span class="mono">JN27-XXXX</span>). Confirme com o visto antes de aplicar. Só aqui uma reserva passa a <b>Pago</b>. O ficheiro não é guardado.</p>
-  <label for="csvfile">Ficheiro (Excel, PDF ou CSV)<input id="csvfile" type="file" accept=".xlsx,.xls,.pdf,.csv,.txt,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+  <p class="small muted">Carregue o extrato de movimentos da Caixadirecta: <b>CSV</b>, TSV, Excel ou PDF, tal como vem do banco. São lidos só os movimentos a crédito. Como o extrato da Caixa mostra apenas "TRF nome" e o valor, o sistema sugere a reserva quando o <b>valor</b> e o <b>nome</b> coincidem (ou quando aparece a referência <span class="mono">JN27-XXXX</span>). Confirme com o visto antes de aplicar. Só aqui uma reserva passa a <b>Pago</b>. O ficheiro não é guardado.</p>
+  <label for="csvfile">Ficheiro (CSV, TSV, Excel ou PDF)<input id="csvfile" type="file" accept=".xlsx,.xls,.pdf,.csv,.tsv,.txt,text/tab-separated-values,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
   <label for="csvtext">ou cole o texto dos movimentos<textarea id="csvtext" class="mono" placeholder="02-12-2026 02-12-2026 TRF NOME DO CLIENTE 260,00 5.260,00"></textarea></label>
   <div class="row"><button class="btn" id="csv-run">Analisar</button><button class="btn ghost" id="csv-sample">Usar exemplo</button></div></div>
   <div class="card stack" id="csv-out"><p class="muted small">O resultado aparece aqui antes de aplicar.</p></div></div>`}
@@ -726,13 +726,15 @@ function normTxt(t){return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"")
 function parseStatementRows(rows){
   const hi=rows.findIndex(r=>r.some(c=>/descri|descritivo|movimento/i.test(String(c)))&&r.some(c=>/montante|valor|cr[eé]dito|importe|amount/i.test(String(c))));
   if(hi<0)return null;
-  const H=rows[hi].map(c=>String(c).toLowerCase());
+  const H=rows[hi].map(c=>String(c).trim().toLowerCase());
   const f=re=>H.findIndex(h=>re.test(h));
-  const iD=f(/data.?mov|^data$|date/)>=0?f(/data.?mov|^data$|date/):f(/data/),iDesc=f(/descri|movimento/),iCr=f(/cr[eé]dito|credit/),iDb=f(/d[eé]bito|debit/),iAmt=f(/montante|^valor|importe|amount/);
+  const iD=f(/data.?mov|^data$|date/)>=0?f(/data.?mov|^data$|date/):f(/data/),iDesc=f(/descri|movimento/),iCr=f(/cr[eé]dito|credit/),iDb=f(/d[eé]bito|debit/),iAmt=f(/montante|^valor|importe|amount/)>=0?f(/montante|^valor|importe|amount/):f(/^movimento/),iRev=f(/^estorno/);
   const out=[];
   for(const r of rows.slice(hi+1)){if(!r||!r.length)continue;let amt;
     if(iCr>=0){const c=parseAmount(r[iCr]),d=parseAmount(r[iDb]);amt=!isNaN(c)&&c?Math.abs(c):(!isNaN(d)&&d?-Math.abs(d):NaN)}else amt=typeof r[iAmt]==="number"?r[iAmt]:parseAmount(r[iAmt]);
-    if(isNaN(amt))continue;out.push({date:String(r[iD]??"").trim(),desc:String(r[iDesc]??"").replace(/\s+/g," ").trim(),amt})}
+    // Caixadirecta Empresas has an "Estorno" (reversal) column: never pre-select those movements
+    const rev=iRev>=0?String(r[iRev]??"").trim():"";if(isNaN(amt)&&rev)amt=parseAmount(rev);
+    if(isNaN(amt))continue;out.push({...(rev?{rev}:{}),date:String(r[iD]??"").trim(),desc:String(r[iDesc]??"").replace(/\s+/g," ").trim(),amt})}
   return out}
 function parseStatementText(text){
   const lines=text.split(/\r?\n/);
@@ -777,6 +779,7 @@ function analyseCsv(text,rows){
       else if(best&&best.n){b=best.x;why="Nome coincide, valor diferente";k="warn"}
       else if(best&&best.a&&sc.filter(o=>o.a).length===1){b=best.x;why="Só o valor coincide: confirme";k="warn"}
       else{why=sc.length?"Vários candidatos: escolha":"Sem correspondência";}}
+    if(r.rev){on=false;k="warn";why="Tem estorno ("+esc(r.rev)+"): confirme no banco"}
     if(b&&on)used.add(b.ref);return {i,date:r.date,desc:r.desc,amt:r.amt,ref:b?b.ref:"",why,k,on,line:`${r.date} ${r.desc} ${r.amt}`}});
   const opts=sel=>`<option value="">—</option>`+open.map(x=>`<option value="${x.ref}" ${x.ref===sel?"selected":""}>${x.ref} · ${esc(x.guest.fname+" "+x.guest.lname)} · falta ${eur(x.total-x.received)}</option>`).join("");
   const el=document.getElementById("csv-out");
