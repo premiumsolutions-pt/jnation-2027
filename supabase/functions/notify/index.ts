@@ -1,6 +1,7 @@
 // Sends booking emails (customer + agency) via Resend. Called by a DB trigger with {ref}.
 // Safe to call publicly: it only reads state from the DB and sends each email at most once (tracked in bookings.log).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { terms, termsTitle } from "./terms.ts";
 
 const SB = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const RESEND = Deno.env.get("RESEND_API_KEY");
@@ -84,12 +85,20 @@ ${row("Total", eur(b.total))}
 </table>`;
 }
 
+// Full general conditions at the end of every customer email (section 5 shows only the booked hotel's cancellation terms).
+function termsHtml(hotel: any, s: any, l: string) {
+  const li = (x: string) => x.replaceAll("<ul>", '<ul style="margin:6px 0;padding-left:18px">').replaceAll("<a ", `<a style="color:${GOLD}" `);
+  return `<div style="border-top:1px solid #e3dccd;margin-top:28px;padding-top:18px;font-size:12px;line-height:1.55;color:#555">
+<h2 style="font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:19px;margin:0 0 10px;color:${NAVY}">${termsTitle(l)}</h2>
+${terms(s, hotel ? [{ ...hotel, public: true }] : [], l).map(([t, x]) => `<p style="margin:12px 0 2px;font-weight:600;color:#14202f">${t}</p><div>${li(x)}</div>`).join("\n")}</div>`;
+}
+
 function customerMail(kind: string, b: any, hotel: any, s: any, site: string) {
   const l = M[b.guest?.lang] ? b.guest.lang : "en", T = M[l];
   const fill = (x: string) => x.replace("{n}", esc(b.guest.fname)).replace("{d}", String(s.transferDays ?? 5));
   const link = `${site}?ref=${encodeURIComponent(b.ref)}&email=${encodeURIComponent(b.email)}#confirm`;
   const btn = (t: string) => `<p style="margin:22px 0"><a href="${link}" style="background:${GOLD};color:#fff;text-decoration:none;padding:13px 24px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:13px;display:inline-block">${t}</a></p>`;
-  const tax = `<p style="font-size:13px;color:#666">${T.tax}</p>`;
+  const tax = `<p style="font-size:13px;color:#666">${T.tax}</p>${termsHtml(hotel, s, l)}`;
   if (kind === "request") return {
     subject: `${T.reqS} ${b.ref} · Jnation 2027`,
     html: layout(T.reqT, `<p>${fill(T.reqP)}</p>${summary(b, hotel, l)}${tax}`),

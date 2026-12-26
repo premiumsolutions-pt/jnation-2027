@@ -12,6 +12,9 @@ O que é testado:
 - `panel_extras.test.js`: no `index.html` real, a pesquisa e os filtros das reservas, a exportação Excel,
   a conta corrente por hotel (tabela privada `hotel_accounts`), a rooming list, os prazos,
   os pagamentos registados à mão (MB WAY e outros), as transferências em atraso e a faturação.
+- `emails.test.js`: os emails ao cliente da função `notify` (sem enviar nada), com as condições gerais nas 4 línguas.
+- `build_terms.js`: gera `supabase/functions/notify/terms.ts` a partir das condições do `index.html`. Correr depois de mudar
+  as condições e publicar de novo a função `notify`; com `--check` só confirma se estão iguais.
 - `demo.test.js`: o `demo.html` (alteração de ocupação, dados guardados no browser, páginas públicas com 3 hotéis).
 
 ## Como correr
@@ -44,6 +47,8 @@ node tests/live_admin.test.js "$PWD"
 node tests/panel_extras.test.js "$PWD"
 git show 429af7a:demo.html > /tmp/old-demo.html        # demo antiga, para o teste dos dados guardados
 node tests/demo.test.js "$PWD" /tmp/old-demo.html
+node tests/build_terms.js --check
+node tests/emails.test.js                              # Node 22.6 ou superior
 ```
 
 Cada teste escreve `PASS` ou `FAIL` por verificação e termina com `ALL PASSED` quando está tudo certo.
