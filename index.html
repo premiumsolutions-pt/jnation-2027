@@ -1073,6 +1073,7 @@ function bxPanel(b){if(!bx||bx.ref!==b.ref)return "";const due=r2(b.total-b.rece
   return `<tr><td colspan="8" style="background:var(--soft)"><div class="stack" style="gap:10px;max-width:720px;padding:4px 0">${inner}</div></td></tr>`}
 function bxButtons(b){return `<button class="btn ghost sm" data-bx="pay" data-ref="${b.ref}">Pagamento</button><button class="btn ${invState(b)==="todo"?"":"ghost "}sm" data-bx="inv" data-ref="${b.ref}">Dados para fatura</button>
   ${overdueDays(b)&&b.guest&&b.guest.email?`<a class="btn ghost sm" href="${reminderLink(b)}">Lembrete</a>`:""}<button class="btn ghost sm" data-bx="hist" data-ref="${b.ref}">Histórico</button>`}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-invcopy]");if(el)invoiceCopy(el.closest("form"),el.dataset.invcopy)});
 /* ---- deadlines across hotels */
 function parseDeadlines(s){return String(s||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>{let m=x.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/);if(m)return {date:m[1],label:m[2]};
   m=x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s+(.+)$/);return m?{date:`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`,label:m[4]}:null})}
@@ -1088,8 +1089,7 @@ function aDeadlines(){const ds=allDeadlines(),open=ds.filter(d=>!d.done);
   <div class="card tbl"><table><thead><tr><th>Data</th><th>Hotel</th><th>O quê</th><th>Estado</th><th></th></tr></thead><tbody>
   ${ds.length?ds.map(d=>`<tr style="${d.done?"opacity:.55":""}"><td class="num">${dPT(d.date)}</td><td>${esc(d.hotel)}</td><td>${esc(d.label)}</td><td>${pill(d)}</td><td class="r">${d.kind==="own"?`<button class="btn ghost sm" data-dldone="${esc(S.hotels.find(h=>h.name===d.hotel).id)}|${esc(d.id)}">${d.done?"Reabrir":"Marcar feito"}</button>`:""}</td></tr>`).join(""):'<tr><td colspan="5" class="muted">Sem prazos. Preencha os planos de depósitos e outros prazos em Conta corrente › Configurar.</td></tr>'}
   </tbody></table></div><p class="small muted">${open.length} prazo${open.length===1?"":"s"} por cumprir.</p>`}
-document.addEventListener("click",e=>{const el=e.target.closest("[data-bx],[data-bxclose],[data-dldone],[data-invcopy]");if(!el)return;
-  if(el.dataset.invcopy){invoiceCopy(el.closest("form"),el.dataset.invcopy);return}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-bx],[data-bxclose],[data-dldone]");if(!el)return;
   if(el.dataset.bx){bx=bx&&bx.ref===el.dataset.ref&&bx.kind===el.dataset.bx?null:{ref:el.dataset.ref,kind:el.dataset.bx};render();return}
   if(el.dataset.bxclose){bx=null;render();return}
   if(el.dataset.dldone){const i=el.dataset.dldone.indexOf("|"),hid=el.dataset.dldone.slice(0,i),id=el.dataset.dldone.slice(i+1),a=acct(hid);
