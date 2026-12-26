@@ -17,7 +17,7 @@ const createClient = (..._a: any[]) => ({ from: (t: string) => { const q: any = 
 fs.writeFileSync(path.join(dir, 'run.mjs'), `
 import fs from 'fs'; await import('./index.ts'); let fails = 0;
 const chk = (n, ok) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + n); };
-const fee = { pt: /pedidas depois de feita a reserva .* custo até 20,00\\s€ por alteração/, en: /requested after booking .* may cost up to €20\\.00 per change/, es: /después de hacer la reserva .* hasta 20,00\\s€ por cambio/, fr: /demandées après la réservation .* jusqu'à 20,00\\s€ par modification/ };
+const fee = { pt: /pedidas depois de feita a reserva .* custos administrativos até 20,00\\s€ por alteração/, en: /requested after booking .* administrative costs of up to €20\\.00 per change/, es: /después de hacer la reserva .* gastos administrativos de hasta 20,00\\s€ por cambio/, fr: /demandées après la réservation .* frais administratifs allant jusqu'à 20,00\\s€ par modification/ };
 for (const lang of ['pt', 'en', 'es', 'fr']) for (const status of ['request', 'pending', 'paid']) {
   globalThis.__sent.length = 0;
   globalThis.__b = { ref: 'JN27-TEST', hotel_id: 'aeminium', nights: ['2027-05-25', '2027-05-26'], occ: 'single', rooms: 1, guest: { fname: 'Ana', lname: 'Teste', phone: '1', country: 'PT', lang }, email: 'ana@example.com', method: 'transfer', total: 254.8, received: 0, status, log: [] };
