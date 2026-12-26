@@ -34,7 +34,7 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   // ---- static site + routes
   const site = http.createServer((q, r) => { const f = path.join(repo, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); r.end(d); }); }).listen(8791);
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale: 'pt-PT', acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale: 'pt-PT', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ role: 'authenticated', aud: 'authenticated', email: admin, sub: '00000000-0000-0000-0000-000000000001', exp }) + '.test';
   const session = { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'test-refresh', user: { id: '00000000-0000-0000-0000-000000000001', aud: 'authenticated', role: 'authenticated', email: admin, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } };
@@ -217,28 +217,68 @@ const flat = s => s.replace(/\s+/g, ' ').trim();
   eq('paid in database, earlier log entries kept', [(await db("select status from public.bookings where ref = 'JN27-AAAA'"))[0].status, await logLen('JN27-AAAA')], ['paid', nA + 2]);
   eq('anonymous visitor cannot register payments', (await (await fetch('http://localhost:8790/rest/v1/rpc/admin_add_payment', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ p_ref: 'JN27-AAAA', p_amount: 5, p_method: 'cash' }) })).status) >= 400, true);
   // invoicing
-  await page.selectOption('#bf-st', 'toinvoice');
+  await page.selectOption('#bf-inv', 'todo');
   eq('filter paid without invoice', (await page.locator('td.mono').allInnerTexts()).sort(), ['JN27-AAAA', 'JN27-BBBB', 'JN27-CCCC', 'JN27-EEEE']);
   await page.click('#bf-clear');
   await row('JN27-EEEE').locator('[data-bx=inv]').click();
-  const it = await page.inputValue('#bx-invtext');
-  has('invoice data: description', it, 'Alojamento Hotel Coimbra Aeminium, 2 noites (25/05/2027 a 27/05/2027), 1 quarto individual');
-  has('invoice data: reference and NIF', it, 'Reserva JN27-EEEE');
-  has('invoice data: consumer without NIF', it, 'NIF: (consumidor final)');
   const invForm = page.locator('form[data-bxinv="JN27-EEEE"]');
+  const val = k => invForm.locator(`[name=d-${k}]`).inputValue();
+  const clip = () => page.evaluate(() => navigator.clipboard.readText());
+  eq('invoice data: client name and country', [await val('name'), await val('country')], ['Eva Estrela', 'Portugal']);
+  has('invoice data: description', await val('desc'), 'Alojamento Hotel Coimbra Aeminium, 2 noites (25/05/2027 a 27/05/2027), 1 quarto individual');
+  has('invoice data: reference in description', await val('desc'), 'Reserva JN27-EEEE');
+  eq('invoice data: total and mention', [await val('total'), await val('mention')], ['254,80', 'Regime da margem de lucro - Agências de viagens']);
+  has('invoice data: missing NIF and address flagged', flat(await page.locator('tr', { has: invForm }).last().innerText()), 'O cliente não indicou: NIF / VAT, Morada.');
+  await invForm.locator('[data-invcopy=total]').click(); await page.waitForTimeout(100);
+  eq('copy one field', await clip(), '254,80');
+  await invForm.locator('[name=d-name]').fill('Estrela, Lda'); await invForm.locator('[name=d-vat]').fill('500000000'); await invForm.locator('[name=d-address]').fill('Rua de Teste 1, 3000-001 Coimbra');
+  await invForm.locator('[data-invcopy="*"]').click(); await page.waitForTimeout(100);
+  const all = await clip();
+  has('copy all uses the corrected client data', all, 'Nome / empresa: Estrela, Lda\nNIF / VAT: 500000000\nMorada: Rua de Teste 1, 3000-001 Coimbra\nPaís: Portugal\nEmail: eva@example.com\n');
+  has('copy all has total and mention', all, 'Valor total com IVA (€): 254,80\n');
+  await page.screenshot({ path: '/tmp/panel_invoice_form.png', fullPage: true });
   await invForm.locator('[name=inv]').fill('FR 2027/1'); await invForm.locator('[name=notes]').fill('Enviada por email');
-  await invForm.locator('button').first().click(); await page.waitForTimeout(500);
+  await invForm.locator('button:not([type=button])').click(); await page.waitForTimeout(500);
   eq('invoice saved', (await db("select invoice_no, admin_notes, log->-1->>'event' ev from public.bookings where ref = 'JN27-EEEE'"))[0], { invoice_no: 'FR 2027/1', admin_notes: 'Enviada por email', ev: 'invoice' });
+  eq('billing data saved, client data and email untouched', (await db("select guest->'billing'->>'name' n, guest->'billing'->>'vat' v, guest->'billing'->>'address' a, guest->>'lname' l, email, status from public.bookings where ref = 'JN27-EEEE'"))[0], { n: 'Estrela, Lda', v: '500000000', a: 'Rua de Teste 1, 3000-001 Coimbra', l: 'Estrela', email: 'eva@example.com', status: 'paid' });
   has('row shows invoice number', await rowText('JN27-EEEE'), 'Fatura FR 2027/1');
-  await page.selectOption('#bf-st', 'toinvoice');
-  hasNot('invoiced booking leaves the "sem fatura" filter', (await page.locator('td.mono').allInnerTexts()).join(','), 'JN27-EEEE');
-  await page.click('#bf-clear');
+  await page.selectOption('#bf-inv', 'todo');
+  hasNot('invoiced booking leaves the "Por faturar" filter', (await page.locator('td.mono').allInnerTexts()).join(','), 'JN27-EEEE');
+  await page.selectOption('#bf-inv', 'done');
+  eq('"Faturado" filter', await page.locator('td.mono').allInnerTexts(), ['JN27-EEEE']);
+  await page.selectOption('#bf-inv', '');
+  await row('JN27-DDDD').locator('[data-bx=inv]').click();
+  has('cancelled booking warns', flat(await page.locator('form[data-bxinv="JN27-DDDD"]').locator('xpath=..').innerText()), 'Esta reserva está cancelada.');
+  await row('JN27-EEEE').locator('[data-bx=inv]').click();
+  eq('reopened with the saved data', [await val('name'), await val('vat'), await val('address'), await invForm.locator('[name=inv]').inputValue()], ['Estrela, Lda', '500000000', 'Rua de Teste 1, 3000-001 Coimbra', 'FR 2027/1']);
   await row('JN27-AAAA').locator('[data-bx=hist]').click();
   const hist = flat(await page.locator('tr', { has: page.locator('ul') }).first().innerText());
   has('history shows MB WAY payment', hist, 'Pagamento registado: €100.00 por MB WAY');
   x = await download(() => page.click('#bf-xlsx'));
   eq('export includes invoice columns', x.rows[0].slice(-2), ['Fatura', 'Notas internas']);
+  eq('export invoicing state and address', [x.rows.find(r => r[0] === 'JN27-EEEE').slice(-3)[0], x.rows.find(r => r[0] === 'JN27-AAAA').slice(-3)[0], x.rows.find(r => r[0] === 'JN27-EEEE')[x.rows[0].indexOf('Morada')]], ['Faturado', 'Por faturar', 'Rua de Teste 1, 3000-001 Coimbra']);
   eq('export invoice value', x.rows.find(r => r[0] === 'JN27-EEEE').slice(-2), ['FR 2027/1', 'Enviada por email']);
+  // bank statement files, as exported by the bank (made-up data): Caixadirecta Empresas CSV/TSV and the older Caixadirecta CSV
+  await pool.query(ins, ['JN27-FFFF', 'aeminium', ['2027-05-25'], 'single', 1, { fname: 'Filipa', lname: 'Fonseca', phone: '1', country: 'PT' }, 'filipa@example.com', 'transfer', 1300, 1274.00, 0, 'pending', '1 hour']);
+  await page.reload(); await page.waitForSelector('td.mono');
+  const empresas = ['Consultar extrato - 26-12-2026 : 0000000000000', 'Nome empresa ;EMPRESA TESTE', 'NIF ;500000000', 'Conta ;0000000000000 - EUR - Conta à ordem ', 'Intervalo de ;19-12-2026 a 25-12-2026 ', 'Tipos de movimento ;Todos ', 'Saldo contabilístico Inicial ;1.000,00 ', 'Saldo contabilístico final ;2.400,56 ', '',
+    'Data mov. ;Data valor ;Origem ;Descrição ;Movimento ;Estorno ;Saldo contabilístico após movimento ;',
+    '22-12-2026;22-12-2026;TRF ;Filipa  Fonseca ;1.274,00;  ;2.400,56;', '21-12-2026;21-12-2026;LCRT ;FORNECEDOR 123 ;-50,10;  ;1.126,56;', '21-12-2026;21-12-2026;TRF ;OUTRO CLIENTE ;326,00;326,00;1.326,00;'].join('\r\n') + '\r\n';
+  const old = ['Data mov.;Data-valor;Descrição;Montante;Saldo contabilístico após movimento', '22-12-2026;22-12-2026;TRF FILIPA FONSECA;1.274,00;2.400,56', '21-12-2026;21-12-2026;FORNECEDOR 123;-50,10;1.126,56'].join('\r\n');
+  await page.click('[data-tab=import]');
+  const load = async (name, text) => { await page.setInputFiles('#csvfile', { name, mimeType: 'text/plain', buffer: Buffer.from(text, 'latin1') }); await page.waitForSelector('#csv-out h3'); await page.waitForTimeout(150); return flat(await page.locator('#csv-out').innerText()); };
+  for (const [name, text] of [['extrato.csv', empresas], ['extrato.tsv', empresas.replace(/;/g, '\t')]]) {
+    const o = await load(name, text);
+    has(name + ': credits and movements counted', o, '2 crédito(s) em 3 movimentos');
+    has(name + ': thousands and decimals read', o, '22-12-2026 Filipa Fonseca €1,274.00');
+    eq(name + ': booking suggested and ticked', [await page.locator('[data-csvref="0"]').inputValue(), await page.locator('[data-csvon="0"]').isChecked()], ['JN27-FFFF', true]);
+    has(name + ': reversal flagged', o, 'Tem estorno (326,00): confirme no banco');
+    eq(name + ': reversal not ticked', await page.locator('[data-csvon="1"]').isChecked(), false);
+  }
+  has('older Caixadirecta CSV still read', await load('antigo.csv', old), '1 crédito(s) em 2 movimentos');
+  await load('extrato.csv', empresas); await page.click('#csv-apply'); await page.waitForTimeout(500);
+  eq('statement applied', (await db("select received::text, status from public.bookings where ref = 'JN27-FFFF'"))[0], { received: '1274.00', status: 'paid' });
+  await pool.query("delete from public.bookings where ref = 'JN27-FFFF'"); await page.reload(); await page.waitForSelector('td.mono');
   // deadlines
   await page.click('[data-tab=accounts]');
   await page.locator('#acct-aeminium summary').click();
