@@ -40,7 +40,7 @@ const RPC = {
   create_booking: a => ['select public.create_booking($1::jsonb) j', [JSON.stringify(a.p)]],
   get_booking: a => ['select public.get_booking($1, $2) j', [a.p_ref, a.p_email]],
 };
-const TYPES = { status: 'text', received: 'numeric', log: 'jsonb', occ: 'text', total: 'numeric', list_total: 'numeric', name: 'text', notes: 'text' };
+const TYPES = { status: 'text', received: 'numeric', log: 'jsonb', guest: 'jsonb', occ: 'text', total: 'numeric', list_total: 'numeric', name: 'text', notes: 'text' };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); let body = '';
   for await (const ch of req) body += ch;
