@@ -26,6 +26,7 @@ for (const lang of ['pt', 'en', 'es', 'fr']) for (const status of ['request', 'p
   const h = cust[0]?.html || '';
   chk(lang + ' ' + status + ': one customer email with the change fee clause', cust.length === 1 && fee[lang].test(h));
   chk(lang + ' ' + status + ': 13 sections, agency data, only the booked hotel', [...Array(13)].every((_, i) => h.includes('>' + (i + 1) + '. ')) && h.includes('RNAVT n.º 2887') && !/undefined|NaN|\\[object/.test(h) && (h.match(/<li><b>/g) || []).length === 1);
+  chk(lang + ' ' + status + ': transfer of booking uses the administrative costs of section 4', { pt: /custos administrativos previstos no ponto 4/, en: /administrative costs set out in section 4/, es: /gastos administrativos previstos en el punto 4/, fr: /frais administratifs prévus au point 4/ }[lang].test(h) && !/22\\.º|art\\. 22/.test(h));
   chk(lang + ' ' + status + ': under the 102 KB Gmail limit', Buffer.byteLength(h) < 100000);
   chk(lang + ' ' + status + ': agency emails without the conditions', agency.length > 0 && agency.every(m => !m.html.includes('13. ')));
   fs.writeFileSync(${JSON.stringify(out)} + '/' + lang + '-' + status + '.html', h);
